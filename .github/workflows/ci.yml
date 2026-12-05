@@ -59,6 +59,7 @@ jobs:
           CLASSPILOT_TEST_TENANT_B_SCHOOL_UUID: 10000000-0000-4000-8000-000000000010
         run: |
           set -euo pipefail
-          psql "$CLASSPILOT_TEST_CONNECTION_STRING" -v ON_ERROR_STOP=1 \
+          psql "host=127.0.0.1 port=5432 dbname=classpilot_test user=postgres password=classpilot-ci-password" \
+            -v ON_ERROR_STOP=1 \
             -f backend.Tests/Integration/tenant_boundary_fixture.sql
           dotnet test backend.Tests/ClassPilot.Api.Tests.csproj --nologo -v:minimal
