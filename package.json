@@ -13,10 +13,12 @@
     "lint": "eslint . --max-warnings 0",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "verify": "bash scripts/verify-frontend.sh",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "prepare": "bash scripts/install-git-hooks.sh"
   },
   "dependencies": {
     "@headlessui/vue": "^1.7.23",

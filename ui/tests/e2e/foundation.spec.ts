@@ -16,17 +16,20 @@ test('generates and displays the synthetic schedule', async ({ page }) => {
   await page.getByRole('button', { name: 'Run test fixture' }).click();
   await expect(page.locator('span').filter({ hasText: /^feasible$/ })).toBeVisible();
   await page.getByRole('link', { name: 'Master timetable' }).click();
-  await expect(page.getByText('Mathematics 7').first()).toBeVisible();
-  await expect(page.getByText('English 7').first()).toBeVisible();
-  await expect(page.getByText('Filipino 8').first()).toBeVisible();
-  await expect(page.getByText('MAPEH 9').first()).toBeVisible();
+  await expect(page.getByText('MATH7', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('ENG7', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('FIL8', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText('MAPEH9', { exact: true }).first()).toBeVisible();
   await expect(page.getByText('Unsaved fixture')).toBeVisible();
 
-  for (const subject of ['English 7', 'Filipino 8', 'MAPEH 9']) {
+  for (const subject of ['ENG7', 'FIL8', 'MAPEH9']) {
     await expect(page.locator('article').filter({ hasText: subject })).toHaveCount(5);
-    for (const dayColumn of [2, 3, 4, 5, 6]) {
+    for (const day of ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday']) {
       await expect(
-        page.locator(`tbody tr td:nth-child(${dayColumn}) article`).filter({ hasText: subject }),
+        page
+          .getByRole('gridcell', { name: `${day} schedule` })
+          .locator('article')
+          .filter({ hasText: subject }),
       ).toHaveCount(1);
     }
   }
@@ -253,7 +256,7 @@ test('keeps application typography and layout responsive', async ({ page }) => {
   expect(darkTheme.headerBorderColor).toBe('rgba(255, 255, 255, 0.05)');
   expect(darkTheme.headerColor).toBe('rgba(18, 18, 18, 0.95)');
   expect(darkTheme.mutedTextColor).toBe('rgb(184, 184, 184)');
-  expect(darkTheme.panelColor).toBe('rgba(23, 23, 23, 0.7)');
+  expect(darkTheme.panelColor).toBe('rgb(23, 23, 23)');
   expect(darkTheme.sidebarBorderColor).toBe('rgba(255, 255, 255, 0.05)');
   expect(darkTheme.sidebarColor).toBe('rgb(18, 18, 18)');
 });

@@ -48,14 +48,18 @@ Mailpit separately, use `./scripts/dev-mailpit.sh`.
 ## Checks
 
 ```bash
-npm run typecheck
-npm run lint
-npm test
-npm run build
-npm run test:e2e
+npm run verify
 ```
 
-Playwright browsers must be installed separately with `npx playwright install --with-deps chromium` in a suitable development or CI environment.
+`npm run verify` runs type checking, ESLint, formatting validation, dependency auditing,
+unit tests, the production build, and Playwright E2E tests. Playwright browsers must be
+installed separately with `npx playwright install --with-deps chromium` in a suitable
+development or CI environment.
+
+The repository installs a native Git `pre-push` hook through `npm install`/`npm ci`. It
+runs the same frontend verification before a push. Set `SKIP_PRE_PUSH_CHECKS=true` only
+for an intentional emergency bypass; CI remains required for pull requests and pushes
+to `main` or `develop`.
 
 ## Database and API
 

@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, develop]
   pull_request:
 
 permissions:
@@ -18,15 +18,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm run lint
-      - run: npm run format:check
-      - run: npm audit --audit-level=high
-      - run: npm test
-      - run: npm run build
       - name: Install Playwright browser
         run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - run: npm run verify
 
   database:
     runs-on: ubuntu-latest

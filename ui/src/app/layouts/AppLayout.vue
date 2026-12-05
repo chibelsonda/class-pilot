@@ -480,16 +480,6 @@ async function signOut(): Promise<void> {
                       ><ShieldCheck :size="16" /> Platform administration</RouterLink
                     >
                   </MenuItem>
-                  <MenuItem v-slot="{ active }">
-                    <a
-                      href="/docs"
-                      target="_blank"
-                      rel="noreferrer"
-                      class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-slate-700 dark:text-slate-200"
-                      :class="{ 'bg-slate-100 dark:bg-slate-800': active }"
-                      ><CircleHelp :size="16" /> ClassPilot documentation</a
-                    >
-                  </MenuItem>
                   <MenuItem v-if="isAuthConfigured" v-slot="{ active }">
                     <button
                       type="button"
