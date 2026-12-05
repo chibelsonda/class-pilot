@@ -10,7 +10,9 @@ const requiredPasswordSchema = z
   .string({ error: 'Password is required' })
   .min(1, 'Password is required');
 
-const newPasswordSchema = requiredPasswordSchema.min(8, 'Password must be at least 8 characters');
+const newPasswordSchema = requiredPasswordSchema
+  .min(8, 'Password must be at least 8 characters')
+  .max(128, 'Password must be 128 characters or fewer');
 
 export const signInSchema = z.object({
   email: emailSchema,

@@ -23,4 +23,6 @@ public sealed class User
     public DateTime UpdatedAt { get; set; }
 
     public ICollection<AuthRefreshSession> RefreshSessions { get; set; } = [];
+
+    public ICollection<PasswordResetToken> PasswordResetTokens { get; set; } = [];
 }

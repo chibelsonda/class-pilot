@@ -8,6 +8,10 @@ variables documented in `.env.example`; database credentials and JWT signing key
 The API uses 120-minute access tokens with rotating, rolling 30-day refresh sessions by default.
 The UI renews access tokens before expiry and retries one protected request after an expiry race.
 Keep the access-token lifetime within 5–120 minutes and the refresh-session lifetime within 1–90 days.
+Set the backend-only `PasswordReset__PublicOrigin` to the exact HTTPS browser origin in staging and
+production. Configure `PasswordReset__Provider=Resend`, the server-side Resend API key, and a
+verified `PasswordReset__FromEmail` before inviting real users. The default provider is disabled;
+when it remains disabled, the API deliberately does not claim that an email was sent.
 
 ## ASP.NET API local development
 
@@ -31,6 +35,16 @@ not required for local development.
 
 3. Run the API with `dotnet run --project backend/ClassPilot.Api.csproj` and inspect
    `/health/live`, `/health/ready`, and `/swagger` in Development.
+
+### Local password-reset email testing
+
+Mailpit is the local SMTP sink. Development configuration uses `PasswordReset:Provider=Smtp`,
+`127.0.0.1:1025`, and the non-delivery sender `no-reply@localhost`. Start it directly with
+`./scripts/dev-mailpit.sh`, or use `./scripts/dev-local.sh`, which starts or reuses Mailpit
+alongside the API and UI and applies pending EF Core migrations. Set
+`APPLY_LOCAL_MIGRATIONS=false` to opt out when needed. Review captured messages at
+`http://127.0.0.1:8025`. These settings
+must not be copied to staging or production; production continues to use Resend.
 
 Media uploads use `Storage__RootPath` and `Storage__MaxFileSizeBytes` (2 MiB maximum). The local
 adapter resolves a relative root from the API process directory and does not serve it as static
@@ -89,6 +103,12 @@ server, and publishes the UI through the existing Caddy instance. Its default pu
 before deployment. It does not transfer local `.env` files or create a second PostgreSQL/Caddy
 service. Override `CLASSPILOT_REMOTE` and `CLASSPILOT_PUBLIC_ORIGIN` before running it against
 another server.
+
+Password-reset email delivery uses the existing ExamReviewerPH Resend account on that VPS. The
+deployment reads `Email__ResendApiKey` from the existing `exam-reviewer-api-1` container and writes
+it only to the root-owned ClassPilot environment file. The key is not committed, transferred from
+the developer workstation, printed, or exposed to the browser. The verified sender is
+`no-reply@cyfrintech.com`; that sender must remain verified in Resend.
 
 ### Automatic production deployment from GitHub Actions
 

@@ -57,4 +57,36 @@ public sealed class AuthApiBoundaryTests
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
     }
+
+    [Fact]
+    public async Task Forgot_password_returns_the_same_generic_success_contract_for_malformed_email()
+    {
+        await using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/forgot-password",
+            new { email = "not-an-email" });
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("If an account exists", body, StringComparison.Ordinal);
+        Assert.DoesNotContain("not-an-email", body, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Reset_password_rejects_a_malformed_payload_without_exposing_identifiers()
+    {
+        await using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        using var response = await client.PostAsJsonAsync(
+            "/api/v1/auth/reset-password",
+            new { token = "synthetic-token", password = "short", password_confirmation = "short" });
+        var body = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.DoesNotContain("user_id", body, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("synthetic-token", body, StringComparison.Ordinal);
+    }
 }

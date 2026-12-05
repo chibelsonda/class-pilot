@@ -1,5 +1,6 @@
 using ClassPilot.Api.Common.Api;
 using ClassPilot.Api.Common.Constants;
+using ClassPilot.Api.Common.Security;
 using ClassPilot.Api.Features.Auth.Requests;
 using ClassPilot.Api.Features.Auth.Responses;
 using ClassPilot.Api.Features.Auth.Services;
@@ -13,7 +14,9 @@ namespace ClassPilot.Api.Features.Auth.Controllers;
 
 [ApiController]
 [Route("api/v1/auth")]
-public sealed class AuthController(AuthService authService) : BaseApiController
+public sealed class AuthController(
+    AuthService authService,
+    PasswordResetRateLimiter passwordResetRateLimiter) : BaseApiController
 {
     private const string RefreshCookieName = "classpilot_refresh";
 
@@ -48,6 +51,47 @@ public sealed class AuthController(AuthService authService) : BaseApiController
 
         SetRefreshCookie(session.RefreshToken, session.Session.ExpiresAt);
         return OkResponse(session.Session);
+    }
+
+    [AllowAnonymous]
+    [HttpPost("forgot-password")]
+    [EnableRateLimiting(RateLimitPolicies.AuthForgotPassword)]
+    public async Task<IActionResult> ForgotPassword(
+        ForgotPasswordRequest request,
+        CancellationToken cancellationToken)
+    {
+        var email = AuthService.NormalizeEmail(request.Email);
+        if (!TryAcquireForgotPasswordLimit(email, out var retryAfter))
+        {
+            return TooManyRequestsResponse(retryAfter);
+        }
+
+        await authService.RequestPasswordResetAsync(request.Email, cancellationToken);
+        return OkResponse("If an account exists, a password reset link may be sent.");
+    }
+
+    [AllowAnonymous]
+    [HttpPost("reset-password")]
+    [EnableRateLimiting(RateLimitPolicies.AuthResetPassword)]
+    public async Task<IActionResult> ResetPassword(
+        ResetPasswordRequest request,
+        IValidator<ResetPasswordRequest> validator,
+        CancellationToken cancellationToken)
+    {
+        await validator.ValidateWithCustomExceptionAsync(request, cancellationToken);
+        var tokenHash = PasswordHasher.HashToken(request.Token?.Trim() ?? string.Empty);
+        if (!passwordResetRateLimiter.TryAcquire(
+                [RateLimitKey("reset-ip"), $"reset-token:{tokenHash}"],
+                RateLimitPolicies.ResetPasswordAttemptsPerMinute,
+                TimeSpan.FromMinutes(1),
+                out var retryAfter))
+        {
+            return TooManyRequestsResponse(retryAfter);
+        }
+
+        await authService.ResetPasswordAsync(request, cancellationToken);
+        Response.Cookies.Delete(RefreshCookieName, RefreshCookieOptions());
+        return OkResponse("Your password has been reset. You can now sign in.");
     }
 
     [AllowAnonymous]
@@ -86,6 +130,31 @@ public sealed class AuthController(AuthService authService) : BaseApiController
 
     private void SetRefreshCookie(string refreshToken, DateTime expiresAt) =>
         Response.Cookies.Append(RefreshCookieName, refreshToken, RefreshCookieOptions(expiresAt));
+
+    private bool TryAcquireForgotPasswordLimit(string email, out TimeSpan retryAfter)
+    {
+        var accountKey = string.IsNullOrWhiteSpace(email)
+            ? "forgot-email:invalid"
+            : $"forgot-email:{PasswordHasher.HashToken(email)}";
+        return passwordResetRateLimiter.TryAcquire(
+            [RateLimitKey("forgot-ip"), accountKey],
+            RateLimitPolicies.ForgotPasswordAttemptsPerMinute,
+            TimeSpan.FromMinutes(1),
+            out retryAfter);
+    }
+
+    private string RateLimitKey(string suffix)
+    {
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return $"{ip}:{suffix}";
+    }
+
+    private IActionResult TooManyRequestsResponse(TimeSpan retryAfter)
+    {
+        Response.Headers.RetryAfter = Math.Ceiling(retryAfter.TotalSeconds).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        return StatusCode(StatusCodes.Status429TooManyRequests,
+            ApiResponse.Fail("Too many requests. Please wait a moment and try again."));
+    }
 
     private CookieOptions RefreshCookieOptions(DateTime? expiresAt = null) => new()
     {

@@ -38,7 +38,9 @@ Environment overrides:
 
 The script never transfers local .env files. On first run it creates the remote secrets file
 with generated credentials; subsequent deployments preserve the existing database password and
-JWT signing key so active sessions are not invalidated by a routine deployment.
+JWT signing key so active sessions are not invalidated by a routine deployment. It reuses the
+server-side Resend API key already configured for the ExamReviewer API; the key is never committed
+or printed.
 EOF
 }
 
@@ -75,6 +77,8 @@ DB_PASSWORD="$(ssh -o BatchMode=yes "$REMOTE" \
     "sed -n 's/^CLASSPILOT_DATABASE_URL=.*Password=\\([^;]*\\).*$/\\1/p' '$ENV_FILE' 2>/dev/null | head -n 1 || true")"
 JWT_KEY="$(ssh -o BatchMode=yes "$REMOTE" \
     "sed -n 's/^CLASSPILOT_JWT_SIGNING_KEY=//p' '$ENV_FILE' 2>/dev/null | head -n 1 || true")"
+RESEND_API_KEY="$(ssh -o BatchMode=yes "$REMOTE" \
+    "docker inspect exam-reviewer-api-1 --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^Email__ResendApiKey=//p' | head -n 1 || true")"
 if [[ -z "$DB_PASSWORD" ]]; then
     DB_PASSWORD="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-40)"
 fi
@@ -82,6 +86,7 @@ if [[ -z "$JWT_KEY" ]]; then
     JWT_KEY="$(openssl rand -base64 96 | tr -dc 'A-Za-z0-9' | cut -c1-128)"
 fi
 [[ ${#DB_PASSWORD} -ge 32 && ${#JWT_KEY} -ge 64 ]] || die "failed to generate sufficiently long credentials"
+[[ -n "$RESEND_API_KEY" ]] || die "the existing ExamReviewer API does not expose a configured Resend API key"
 
 TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
@@ -93,6 +98,13 @@ cat > "$ENV_PAYLOAD" <<EOF
 CLASSPILOT_DATABASE_URL=Host=postgres;Port=5432;Database=${PRODUCTION_DATABASE};Username=classpilot_api;Password=${DB_PASSWORD};Timeout=5;Command Timeout=30
 CLASSPILOT_JWT_SIGNING_KEY=${JWT_KEY}
 Cors__AllowedOrigins__0=${PUBLIC_ORIGIN}
+PasswordReset__PublicOrigin=${PUBLIC_ORIGIN}
+PasswordReset__Provider=Resend
+PasswordReset__ResendApiKey=${RESEND_API_KEY}
+PasswordReset__ResendApiUrl=https://api.resend.com/emails
+PasswordReset__FromEmail=no-reply@cyfrintech.com
+PasswordReset__FromName=ClassPilot
+PasswordReset__SendTimeoutSeconds=10
 Storage__RootPath=/app/storage
 Storage__MaxFileSizeBytes=2097152
 Scheduling__Worker__Enabled=false

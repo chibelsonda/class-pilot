@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-labelledby="title">
+  <title>ClassPilot</title>
+  <rect width="64" height="64" rx="16" fill="#4f46e5"/>
+  <path d="m12 25 20-10 20 10-20 10-20-10Z" fill="#fff"/>
+  <path d="M18 30v8c0 5 6 9 14 9s14-4 14-9v-8l-14 7-14-7Z" fill="#e0e7ff"/>
+  <path d="M52 25v13" stroke="#fff" stroke-width="3" stroke-linecap="round"/>
+</svg>

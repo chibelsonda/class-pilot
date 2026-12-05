@@ -12,6 +12,7 @@ EnvironmentFile=@ENV_FILE@
 Environment=ASPNETCORE_ENVIRONMENT=Production
 Environment=ASPNETCORE_URLS=http://127.0.0.1:@API_PORT@
 Environment=Cors__AllowedOrigins__0=@PUBLIC_ORIGIN@
+Environment=PasswordReset__PublicOrigin=@PUBLIC_ORIGIN@
 Environment=Storage__RootPath=@STORAGE_ROOT@
 ExecStart=/usr/bin/dotnet @INSTALL_ROOT@/current/ClassPilot.Api.dll
 Restart=on-failure

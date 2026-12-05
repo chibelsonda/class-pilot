@@ -336,6 +336,16 @@ export const routes: RouteRecordRaw[] = [
     meta: { guestOnly: true },
   },
   {
+    path: '/forgot-password',
+    name: 'forgot-password',
+    component: () => import('@/features/auth/pages/ForgotPasswordPage.vue'),
+  },
+  {
+    path: '/reset-password',
+    name: 'reset-password',
+    component: () => import('@/features/auth/pages/ResetPasswordPage.vue'),
+  },
+  {
     path: '/onboarding',
     name: 'onboarding',
     component: () => import('@/features/schools/pages/OnboardingPage.vue'),
@@ -365,6 +375,14 @@ router.beforeEach(async (to) => {
     if (to.name === 'auth' || to.name === 'onboarding') return { name: 'dashboard' };
     return true;
   }
+
+  // Public recovery pages must remain usable without a session. In particular,
+  // do not probe the refresh cookie on these routes: an anonymous visitor is
+  // expected to receive 401 from /auth/refresh, which only adds console noise.
+  const requiresAuthInitialization = Boolean(
+    to.meta.requiresAuth || to.meta.guestOnly || to.meta.platformAdmin,
+  );
+  if (!requiresAuthInitialization) return true;
 
   const auth = useAuthStore();
   await auth.initialize();

@@ -18,6 +18,12 @@ For each mutation, the ASP.NET service and EF Core transaction:
 
 The first HTTP contract is served by the .NET 10 API under `/api/v1`:
 
+- `POST /api/v1/auth/forgot-password` accepts an email and always returns the same generic success
+  envelope for well-formed, unknown, and malformed email values. It never returns a reset token or
+  account identifier. `POST /api/v1/auth/reset-password` accepts the in-memory URL token, a new
+  password, and confirmation; the token is single-use and expires after 60 minutes. Successful
+  resets revoke all refresh sessions and return no session or token data.
+
 - `GET /api/v1/schools` requires a ClassPilot JWT with a UUID `sub` and the `authenticated`
   role. It returns `{ "success": true, "data": [...] }` using the same public school-context fields as
   `api.list_my_schools()`: `school_uuid`, `membership_uuid`, `school_year_uuid`, and

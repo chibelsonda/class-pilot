@@ -24,11 +24,13 @@ using ClassPilot.Api.Features.TeacherPortal.Services;
 using ClassPilot.Api.Features.Substitutions.Services;
 using ClassPilot.Api.Features.Imports.Services;
 using ClassPilot.Api.Features.Media.Services;
+using ClassPilot.Api.Settings;
 using ClassPilot.Api.Common.Storage;
 using ClassPilot.Api.Features.SchedulingJobs.Worker;
 using FluentValidation;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using Microsoft.IdentityModel.Tokens;
 using System.Text;
 
@@ -36,10 +38,55 @@ namespace ClassPilot.Api.Extensions;
 
 public static class ServiceCollectionExtensions
 {
-    public static IServiceCollection AddClassPilotServices(this IServiceCollection services)
+    public static IServiceCollection AddClassPilotServices(
+        this IServiceCollection services,
+        IConfiguration configuration)
     {
         services.AddValidatorsFromAssembly(typeof(ServiceCollectionExtensions).Assembly);
         services.AddScoped<AuthService>();
+        services.AddSingleton<PasswordResetRateLimiter>();
+        services.AddHttpClient<ResendPasswordResetEmailSender>();
+        services.AddOptions<PasswordResetOptions>()
+            .Bind(configuration.GetSection(PasswordResetOptions.SectionName))
+            .Validate(options => Uri.TryCreate(options.PublicOrigin, UriKind.Absolute, out var origin)
+                && origin.Scheme is "http" or "https"
+                && origin.AbsolutePath is "" or "/"
+                && string.IsNullOrEmpty(origin.Query)
+                && string.IsNullOrEmpty(origin.Fragment),
+                "PasswordReset:PublicOrigin must be an absolute HTTP(S) origin without a query or fragment.")
+            .Validate(options => options.TokenLifetimeMinutes is >= 30 and <= 60,
+                "PasswordReset:TokenLifetimeMinutes must be between 30 and 60 minutes.")
+            .Validate(options => options.MinimumResponseMilliseconds is >= 100 and <= 2_000,
+                "PasswordReset:MinimumResponseMilliseconds must be between 100 and 2000 milliseconds.")
+            .Validate(options => !options.Provider.Equals("Resend", StringComparison.OrdinalIgnoreCase)
+                || (!string.IsNullOrWhiteSpace(options.ResendApiKey)
+                    && Uri.TryCreate(options.ResendApiUrl, UriKind.Absolute, out var resendUri)
+                    && resendUri.Scheme == Uri.UriSchemeHttps
+                    && !string.IsNullOrWhiteSpace(options.FromEmail)),
+                "PasswordReset Resend settings are incomplete.")
+            .Validate(options => !options.Provider.Equals("Smtp", StringComparison.OrdinalIgnoreCase)
+                || (!string.IsNullOrWhiteSpace(options.SmtpHost)
+                    && options.SmtpPort is >= 1 and <= 65535
+                    && !string.IsNullOrWhiteSpace(options.FromEmail)),
+                "PasswordReset SMTP settings are incomplete.")
+            .ValidateOnStart();
+        services.AddScoped<DisabledPasswordResetEmailSender>();
+        services.AddScoped<SmtpPasswordResetEmailSender>();
+        services.AddScoped<IPasswordResetEmailSender>(serviceProvider =>
+        {
+            var options = serviceProvider.GetRequiredService<IOptions<PasswordResetOptions>>().Value;
+            if (options.Provider.Equals("Resend", StringComparison.OrdinalIgnoreCase))
+            {
+                return serviceProvider.GetRequiredService<ResendPasswordResetEmailSender>();
+            }
+
+            if (options.Provider.Equals("Smtp", StringComparison.OrdinalIgnoreCase))
+            {
+                return serviceProvider.GetRequiredService<SmtpPasswordResetEmailSender>();
+            }
+
+            return serviceProvider.GetRequiredService<DisabledPasswordResetEmailSender>();
+        });
         services.AddScoped<IDatabaseSessionFactory, DatabaseSessionFactory>();
         services.AddScoped<DatabaseQueryExecutor>();
         services.AddScoped<DashboardService>();

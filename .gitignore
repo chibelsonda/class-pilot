@@ -35,3 +35,4 @@ appsettings.Local.json
 *.p12
 *.snk
 /storage/
+/backend/storage/

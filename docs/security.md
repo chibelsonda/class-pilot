@@ -32,6 +32,24 @@
   access tokens remain in memory and are never persisted in browser storage.
 - Logs omit credentials, tokens, snapshots, result entries, claim codes, recipient addresses, and
   internal database identifiers.
+- Password reset requests use single-use, 60-minute tokens stored only as SHA-256 hashes. Reset
+  requests revoke every existing refresh session, and audit records contain only the action and
+  public user UUID.
+
+## Password reset delivery
+
+Production password-reset mail is sent through the existing Resend account used by ExamReviewerPH.
+The deployment reuses the server-side `Email__ResendApiKey` without exposing its value to source
+control, GitHub Actions logs, API responses, or the browser. The sender identity must remain a
+verified Resend domain address.
+
+The API requires `PasswordReset__PublicOrigin` in every deployed environment. It must be the
+validated browser origin used for the UI, such as `https://class.example`; the reset URL is never
+derived from the incoming request `Host` header. The Resend sender uses the shared ClassPilot
+transactional email template, which renders both accessible HTML and plain text and HTML-encodes
+dynamic content before sending. The default provider is intentionally disabled in local and test
+configuration; when disabled, it does not log or claim delivery. Development and test infrastructure
+may replace the provider with a controlled capturing sender; never log reset URLs or raw tokens.
 
 ## Required hardening
 

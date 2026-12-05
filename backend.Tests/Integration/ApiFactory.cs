@@ -26,7 +26,8 @@ public sealed class ApiFactory : WebApplicationFactory<Program>
                 ["ConnectionStrings:ClassPilot"] =
                     Environment.GetEnvironmentVariable("CLASSPILOT_TEST_CONNECTION_STRING")
                     ?? "Host=127.0.0.1;Port=5432;Database=classpilot_test;Username=classpilot_api;Password=not-used;Timeout=1",
-                ["Scheduling:Worker:Enabled"] = enableSchedulingWorker.ToString()
+                ["Scheduling:Worker:Enabled"] = enableSchedulingWorker.ToString(),
+                ["PasswordReset:PublicOrigin"] = "http://localhost:5173"
             });
         });
         builder.ConfigureTestServices(services =>

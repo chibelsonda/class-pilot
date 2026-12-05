@@ -41,7 +41,7 @@ describe('AuthPage', () => {
       'aria-invalid': 'true',
     });
     expect(wrapper.text()).not.toContain('Invalid input');
-    expect(wrapper.text()).not.toContain('Forgot password?');
+    expect(wrapper.text()).toContain('Forgot password?');
 
     wrapper.unmount();
   });

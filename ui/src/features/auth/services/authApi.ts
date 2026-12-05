@@ -39,6 +39,30 @@ export async function signOut(): Promise<void> {
   await requestApi('/auth/logout', successResponseSchema, { method: 'POST' });
 }
 
+export async function requestPasswordReset(email: string): Promise<void> {
+  await requestPublicApi(
+    '/auth/forgot-password',
+    successResponseSchema,
+    createJsonRequest({ email }),
+  );
+}
+
+export async function resetPassword(
+  token: string,
+  password: string,
+  passwordConfirmation: string,
+): Promise<void> {
+  await requestPublicApi(
+    '/auth/reset-password',
+    successResponseSchema,
+    createJsonRequest({
+      token,
+      password,
+      password_confirmation: passwordConfirmation,
+    }),
+  );
+}
+
 function createJsonRequest(body: unknown): RequestInit {
   return {
     method: 'POST',

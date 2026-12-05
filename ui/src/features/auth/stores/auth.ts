@@ -76,17 +76,13 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function requestPasswordReset(email: string): Promise<void> {
-    void email;
-    return Promise.reject(
-      new Error('Password recovery is not available in the local backend yet.'),
-    );
+    if (!isBackendConfigured) return Promise.reject(new Error('The local backend is not configured.'));
+    return authApi.requestPasswordReset(email);
   }
 
-  function updatePassword(password: string): Promise<void> {
-    void password;
-    return Promise.reject(
-      new Error('Password recovery is not available in the local backend yet.'),
-    );
+  function updatePassword(token: string, password: string, passwordConfirmation: string): Promise<void> {
+    if (!isBackendConfigured) return Promise.reject(new Error('The local backend is not configured.'));
+    return authApi.resetPassword(token, password, passwordConfirmation);
   }
 
   async function signOut(): Promise<void> {

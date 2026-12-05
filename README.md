@@ -33,12 +33,17 @@ dotnet ef database update --project backend --startup-project backend
 ./scripts/dev-local.sh
 ```
 
-The launcher sources `.env.local`, starts the API on `http://localhost:5080`, starts Vite on
+The launcher sources `.env.local`, applies pending local EF Core migrations, starts the API on `http://localhost:5080`, starts Vite on
 `http://localhost:5173` (or the next available port), configures API CORS for that UI origin, and
-stops both processes together with Ctrl+C. Override the local ports with `CLASS_PILOT_API_URL`,
+starts or reuses the installed Mailpit instance on SMTP `127.0.0.1:1025` and
+`http://127.0.0.1:8025`, then stops the processes it started together with Ctrl+C. Override the local ports with `CLASS_PILOT_API_URL`,
 `VITE_HOST`, and `VITE_PORT`, or set `VITE_ORIGIN` when accessing the UI through a custom hostname.
 
 Set the local PostgreSQL connection string in `CLASSPILOT_DATABASE_URL`. Never place a database password, payment secret, or worker credential in a `VITE_` variable.
+
+Password-reset emails use the local `Smtp` provider in Development and are captured by Mailpit;
+they are not sent to real recipients. Open `http://127.0.0.1:8025` to inspect messages. To run
+Mailpit separately, use `./scripts/dev-mailpit.sh`.
 
 ## Checks
 

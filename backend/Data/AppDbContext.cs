@@ -27,6 +27,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : DbCon
 
     public DbSet<AuthRefreshSession> AuthRefreshSessions => Set<AuthRefreshSession>();
 
+    public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
+
     public DbSet<School> Schools => Set<School>();
 
     public DbSet<Role> Roles => Set<Role>();

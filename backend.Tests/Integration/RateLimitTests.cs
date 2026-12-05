@@ -53,6 +53,28 @@ public sealed class RateLimitTests
     }
 
     [Fact]
+    public async Task Forgot_password_returns_a_stable_429_response_after_the_budget_is_exhausted()
+    {
+        await using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+
+        for (var attempt = 1; attempt <= RateLimitPolicies.ForgotPasswordAttemptsPerMinute + 1; attempt++)
+        {
+            using var response = await client.PostAsJsonAsync(
+                "/api/v1/auth/forgot-password",
+                new { email = "malformed" });
+
+            if (attempt <= RateLimitPolicies.ForgotPasswordAttemptsPerMinute)
+            {
+                Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+                continue;
+            }
+
+            await AssertRateLimitResponseAsync(response);
+        }
+    }
+
+    [Fact]
     public async Task Refresh_returns_a_stable_429_response_after_the_refresh_budget_is_exhausted()
     {
         await using var factory = new ApiFactory();
