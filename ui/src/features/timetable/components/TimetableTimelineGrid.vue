@@ -31,14 +31,12 @@ const props = withDefaults(
     canEdit: boolean;
     compact?: boolean;
     blockingEntryUuids?: readonly string[];
-    blockingReasonFor?: (entryUuid: string) => string | null;
     ariaLabel: string;
   }>(),
   {
     configuredSlots: () => [],
     compact: false,
     blockingEntryUuids: () => [],
-    blockingReasonFor: () => null,
   },
 );
 
@@ -274,7 +272,6 @@ function isBlocking(entryUuid: string): boolean {
               :style="entryStyle(layout)"
               :subject-color="subjectColorFor(layout.entry.subject_uuid, subjectColorByUuid)"
               :blocking="isBlocking(layout.entry.entry_uuid)"
-              :blocking-reason="blockingReasonFor(layout.entry.entry_uuid)"
               :teacher-photo-url="teacherPhotoUrlFor(layout.entry.teacher_uuid)"
               class="timetable-timeline-entry"
               @move="emit('move', $event)"

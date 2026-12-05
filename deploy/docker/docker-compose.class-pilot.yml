@@ -1,0 +1,22 @@
+services:
+  api:
+    image: class-pilot-api:local
+    container_name: class-pilot-api
+    restart: unless-stopped
+    env_file:
+      - /etc/class-pilot/class-pilot.env
+    environment:
+      ASPNETCORE_ENVIRONMENT: Production
+      ASPNETCORE_URLS: http://+:8080
+      Storage__RootPath: /app/storage
+    volumes:
+      - /opt/class-pilot/storage:/app/storage
+    networks:
+      exam_reviewer:
+        aliases:
+          - classpilot-api
+
+networks:
+  exam_reviewer:
+    external: true
+    name: exam-reviewer_default

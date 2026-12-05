@@ -29,27 +29,26 @@ describe('ScheduleEntryCard', () => {
       props: { entry, canEdit: true, subjectColor: '#1D4ED8', blocking: true },
     });
 
-    expect(wrapper.text()).toContain('Blocking conflict');
+    expect(wrapper.text()).toContain('Conflict');
     expect(wrapper.get('article').attributes('aria-label')).toBe(
-      'Blocking conflict: English 101 for Mars',
+      'Conflict: English 101 for Mars',
     );
     expect(wrapper.get('article').classes()).toContain('ring-2');
   });
 
-  it('shows the specific blocking reason when one is provided', () => {
+  it('keeps the card marker concise', () => {
     const wrapper = mount(ScheduleEntryCard, {
       props: {
         entry,
         canEdit: true,
         subjectColor: '#1D4ED8',
         blocking: true,
-        blockingReason: 'Section conflict',
       },
     });
 
-    expect(wrapper.text()).toContain('Section conflict');
+    expect(wrapper.text()).not.toContain('Section or learning-group conflict');
     expect(wrapper.get('article').attributes('aria-label')).toBe(
-      'Section conflict: English 101 for Mars',
+      'Conflict: English 101 for Mars',
     );
   });
 

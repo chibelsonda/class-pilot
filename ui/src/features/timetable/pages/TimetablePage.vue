@@ -850,7 +850,6 @@ async function publishSchedule(): Promise<void> {
         :can-edit="canEdit"
         :compact="scheduleDensity === 'compact'"
         :blocking-entry-uuids="blockingEntryUuids"
-        :blocking-reason-for="blockingReasonFor"
         aria-label="Weekly master timetable. Scroll to view additional times and days."
         @move="openEntryEditor"
         @swap="openSwapEditor"

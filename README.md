@@ -60,7 +60,7 @@ Apply EF migrations with `dotnet ef database update --project backend --startup-
 
 ## Deployment
 
-The frontend lives under `ui/` and is configured for Vercel SPA routing and security headers in `vercel.json`. Configure the public variables from `.env.example`, use `npm run build`, and serve `ui/dist/`. Host the ASP.NET API and PostgreSQL database separately. See [deployment guidance](docs/deployment.md).
+The frontend lives under `ui/` and is configured for Vercel SPA routing and security headers in `vercel.json`. Configure the public variables from `.env.example`, use `npm run build`, and serve `ui/dist/`. Host the ASP.NET API and PostgreSQL database separately. See [deployment guidance](docs/deployment.md) or the [Google Cloud VM runbook](docs/google-cloud-vps.md) for a host-native deployment without Docker.
 
 ## Policy disclaimer
 

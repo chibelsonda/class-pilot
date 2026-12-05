@@ -6,6 +6,7 @@ using ClassPilot.Api.Extensions;
 using ClassPilot.Api.Middleware;
 using ClassPilot.Api.Settings;
 using Microsoft.AspNetCore.Diagnostics.HealthChecks;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -16,6 +17,14 @@ using System.Threading.RateLimiting;
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Logging.AddJsonConsole(options => options.IncludeScopes = true);
+
+var storageRootPath = builder.Configuration["Storage:RootPath"] ?? "storage";
+var dataProtectionPath = Path.Combine(storageRootPath, "dataprotection");
+Directory.CreateDirectory(dataProtectionPath);
+builder.Services
+    .AddDataProtection()
+    .PersistKeysToFileSystem(new DirectoryInfo(dataProtectionPath))
+    .SetApplicationName("ClassPilot.Api");
 
 builder.Services
     .AddControllers()

@@ -14,18 +14,15 @@ const props = withDefaults(
     canEdit: boolean;
     subjectColor: string;
     blocking: boolean;
-    blockingReason?: string | null;
     teacherPhotoUrl?: string | null;
     compact?: boolean;
   }>(),
-  { blockingReason: null, teacherPhotoUrl: null, compact: false },
+  { teacherPhotoUrl: null, compact: false },
 );
 
 const cardStyle = computed<Record<string, string>>(() => ({
   '--subject-color': safeSubjectColor(props.subjectColor),
 }));
-
-const blockingLabel = computed(() => props.blockingReason ?? 'Blocking conflict');
 
 const emit = defineEmits<{
   move: [entry: ScheduleEntryDisplay];
@@ -50,7 +47,7 @@ function openDetailsFromCard(): void {
         : '',
     ]"
     :aria-label="
-      blocking ? `${blockingLabel}: ${entry.subject_name} for ${entry.target_name}` : undefined
+      blocking ? `Conflict: ${entry.subject_name} for ${entry.target_name}` : undefined
     "
     @click="openDetailsFromCard"
   >
@@ -58,7 +55,7 @@ function openDetailsFromCard(): void {
       v-if="blocking"
       class="mb-1.5 inline-flex self-center items-center gap-1 rounded-md bg-red-700 px-1.5 py-0.5 text-[9px] font-extrabold uppercase tracking-wide text-white dark:bg-red-300 dark:text-red-950"
     >
-      <CircleAlert :size="11" aria-hidden="true" />{{ blockingLabel }}
+      <CircleAlert :size="11" aria-hidden="true" />Conflict
     </div>
     <div
       data-test="schedule-entry-main"

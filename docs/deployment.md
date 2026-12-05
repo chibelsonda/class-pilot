@@ -70,6 +70,26 @@ Vercel builds with `npm run build` and publishes `ui/dist`. `vercel.json` provid
 baseline headers. Review the CSP whenever adding a payment, email, analytics, or error-reporting
 provider.
 
+For a lightweight single-VM deployment on Google Cloud without Docker, use the host-native
+systemd/Nginx/PostgreSQL runbook in [Google Cloud VM deployment](google-cloud-vps.md). The script
+publishes the API with the installed .NET runtime, serves the compiled UI from Nginx, and keeps the
+API bound to loopback.
+
+## Existing Docker stack deployment
+
+For the DigitalOcean deployment that reuses the existing ExamReviewer PostgreSQL, Docker network,
+and Caddy containers, run:
+
+`bash scripts/deploy-existing-docker-stack.sh`
+
+The script creates or updates the isolated production role `classpilot_api`, uses the production
+database `class_pilot`, applies the EF Core migration chain, builds the API and static UI on the
+server, and publishes the UI through the existing Caddy instance. Its default public origin is
+`https://class.cyfrintech.com`; create an `A` record for `class.cyfrintech.com` pointing to the VPS
+before deployment. It does not transfer local `.env` files or create a second PostgreSQL/Caddy
+service. Override `CLASSPILOT_REMOTE` and `CLASSPILOT_PUBLIC_ORIGIN` before running it against
+another server.
+
 ## Invitation delivery
 
 Invitation delivery is not part of the local cutover yet. The backend returns an explicit delivery

@@ -1,0 +1,29 @@
+[Unit]
+Description=ClassPilot ASP.NET API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@SERVICE_USER@
+Group=@SERVICE_USER@
+WorkingDirectory=@INSTALL_ROOT@/current
+EnvironmentFile=@ENV_FILE@
+Environment=ASPNETCORE_ENVIRONMENT=Production
+Environment=ASPNETCORE_URLS=http://127.0.0.1:@API_PORT@
+Environment=Cors__AllowedOrigins__0=@PUBLIC_ORIGIN@
+Environment=Storage__RootPath=@STORAGE_ROOT@
+ExecStart=/usr/bin/dotnet @INSTALL_ROOT@/current/ClassPilot.Api.dll
+Restart=on-failure
+RestartSec=5
+TimeoutStartSec=120
+TimeoutStopSec=30
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=@STORAGE_ROOT@
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target
