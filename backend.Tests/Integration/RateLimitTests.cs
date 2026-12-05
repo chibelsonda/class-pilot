@@ -11,6 +11,9 @@ public sealed class RateLimitTests
         await using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
+        // The payload is intentionally invalid so the test does not depend on a database,
+        // while still exercising the endpoint-specific login policy before model validation.
+
         for (var attempt = 1; attempt <= RateLimitPolicies.LoginAttemptsPerMinute + 1; attempt++)
         {
             using var response = await client.PostAsJsonAsync(

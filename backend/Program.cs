@@ -188,6 +188,7 @@ if (args.FirstOrDefault() == "migrate-database")
 }
 
 app.UseForwardedHeaders();
+app.UseRouting();
 app.UseMiddleware<ExceptionHandlingMiddleware>();
 app.UseMiddleware<ApiStatusCodeMiddleware>();
 app.UseCors("ClassPilotApp");
