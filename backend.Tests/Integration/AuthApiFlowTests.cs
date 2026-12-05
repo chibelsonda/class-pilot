@@ -30,7 +30,7 @@ public sealed class AuthApiFlowTests
         Assert.False(string.IsNullOrWhiteSpace(registerData.GetProperty("access_token").GetString()));
         Assert.Contains(registerResponse.Headers.GetValues("Set-Cookie"), cookie =>
             cookie.Contains("classpilot_refresh=", StringComparison.Ordinal)
-            && cookie.Contains("HttpOnly", StringComparison.Ordinal));
+            && cookie.Contains("HttpOnly", StringComparison.OrdinalIgnoreCase));
 
         using var loginResponse = await client.PostAsJsonAsync(
             "/api/v1/auth/login",
