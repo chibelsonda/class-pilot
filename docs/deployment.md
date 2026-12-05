@@ -105,9 +105,10 @@ service. Override `CLASSPILOT_REMOTE` and `CLASSPILOT_PUBLIC_ORIGIN` before runn
 another server.
 
 Password-reset email delivery uses the existing ExamReviewerPH Resend account on that VPS. The
-deployment reads `Email__ResendApiKey` from the existing `exam-reviewer-api-1` container and writes
-it only to the root-owned ClassPilot environment file. The key is not committed, transferred from
-the developer workstation, printed, or exposed to the browser. The verified sender is
+deployment reads `Email__ResendApiKey` from the detected `exam-reviewer-backend-1` or
+`exam-reviewer-api-1` container and writes it only to the root-owned ClassPilot environment file.
+The key is not committed, transferred from the developer workstation, printed, or exposed to the
+browser. The verified sender is
 `no-reply@cyfrintech.com`; that sender must remain verified in Resend.
 
 ### Automatic production deployment from GitHub Actions

@@ -213,9 +213,7 @@ const currentLogoPath = computed(() =>
     : null,
 );
 const { objectUrl: currentLogoUrl } = useMediaObjectUrl(currentLogoPath);
-const schoolLogoPreviewUrl = computed(
-  () => localLogoPreviewUrl.value ?? currentLogoUrl.value,
-);
+const schoolLogoPreviewUrl = computed(() => localLogoPreviewUrl.value ?? currentLogoUrl.value);
 
 function releaseLocalLogoPreview(): void {
   if (!localLogoPreviewUrl.value) return;
@@ -568,7 +566,11 @@ const locationSummary = computed(() => {
                   class="mx-auto text-brand-600 dark:text-brand-400"
                 />
                 <p class="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
-                  {{ schoolLogoPreviewUrl && !logoPreviewFailed ? 'Click to replace or drag and drop' : 'Click to choose or drag and drop' }}
+                  {{
+                    schoolLogoPreviewUrl && !logoPreviewFailed
+                      ? 'Click to replace or drag and drop'
+                      : 'Click to choose or drag and drop'
+                  }}
                 </p>
                 <p id="school-logo-help" class="mt-1 text-xs text-slate-500 dark:text-slate-400">
                   PNG, JPEG, or WebP up to 2 MB.
@@ -581,8 +583,15 @@ const locationSummary = computed(() => {
                   Selected: {{ logoFile.name }}
                 </p>
               </div>
-              <label v-if="profileQuery.data.value.logo_asset_uuid" class="mt-3 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-                <input v-model="removeLogo" type="checkbox" class="size-4 rounded border-slate-300 text-brand-700" />
+              <label
+                v-if="profileQuery.data.value.logo_asset_uuid"
+                class="mt-3 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"
+              >
+                <input
+                  v-model="removeLogo"
+                  type="checkbox"
+                  class="size-4 rounded border-slate-300 text-brand-700"
+                />
                 Remove the current logo
               </label>
               <p v-if="logoFile" class="mt-2 text-xs text-slate-600 dark:text-slate-300">

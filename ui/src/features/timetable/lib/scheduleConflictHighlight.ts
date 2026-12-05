@@ -118,9 +118,7 @@ export function findBlockingEntryReasons({
   return reasonsByEntry;
 }
 
-export function blockingConflictReasonLabel(
-  reasons: readonly BlockingConflictReason[],
-): string {
+export function blockingConflictReasonLabel(reasons: readonly BlockingConflictReason[]): string {
   const labels = [...new Set(reasons.map((reason) => conflictReasonLabels[reason]))];
   return labels.join(' + ') || 'Blocking conflict';
 }

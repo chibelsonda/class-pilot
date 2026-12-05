@@ -46,9 +46,7 @@ function openDetailsFromCard(): void {
         ? '!border-red-500 !bg-red-50 ring-2 ring-red-500 ring-offset-2 dark:!border-red-400 dark:!bg-red-950/60 dark:ring-red-400 dark:ring-offset-slate-900'
         : '',
     ]"
-    :aria-label="
-      blocking ? `Conflict: ${entry.subject_name} for ${entry.target_name}` : undefined
-    "
+    :aria-label="blocking ? `Conflict: ${entry.subject_name} for ${entry.target_name}` : undefined"
     @click="openDetailsFromCard"
   >
     <div

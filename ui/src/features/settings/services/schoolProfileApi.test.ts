@@ -41,24 +41,21 @@ describe('backend school-profile API', () => {
 
   it('validates and submits profile fields without internal identifiers', async () => {
     mocks.requestApi.mockResolvedValue({ success: true, data: { school_uuid: schoolUuid } });
-    await saveSchoolProfile(
-      schoolUuid,
-      {
-        name: profile.name,
-        school_code: profile.school_code ?? '',
-        school_type: profile.school_type,
-        region: '',
-        schools_division: '',
-        district: '',
-        address: '',
-        school_head_name: '',
-        contact_email: '',
-        contact_phone: '',
-        supported_grade_levels: profile.supported_grade_levels,
-        timezone: 'Asia/Manila',
-        remove_logo: false,
-      },
-    );
+    await saveSchoolProfile(schoolUuid, {
+      name: profile.name,
+      school_code: profile.school_code ?? '',
+      school_type: profile.school_type,
+      region: '',
+      schools_division: '',
+      district: '',
+      address: '',
+      school_head_name: '',
+      contact_email: '',
+      contact_phone: '',
+      supported_grade_levels: profile.supported_grade_levels,
+      timezone: 'Asia/Manila',
+      remove_logo: false,
+    });
 
     expect(mocks.requestApi).toHaveBeenCalledWith(
       `/schools/${schoolUuid}/profile`,

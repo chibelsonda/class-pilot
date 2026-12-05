@@ -6,9 +6,11 @@ describe('ScheduleDensityToggle', () => {
   it('exposes compact and comfortable density choices', async () => {
     const wrapper = mount(ScheduleDensityToggle, { props: { modelValue: 'compact' } });
 
-    expect(wrapper.get('button[aria-label="Compact view, uniform card size"]').attributes('aria-pressed')).toBe(
-      'true',
-    );
+    expect(
+      wrapper
+        .get('button[aria-label="Compact view, uniform card size"]')
+        .attributes('aria-pressed'),
+    ).toBe('true');
 
     await wrapper
       .get('button[aria-label="Comfortable view, one schedule per line"]')

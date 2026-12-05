@@ -20,8 +20,13 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm run lint
+      - run: npm run format:check
+      - run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
+      - name: Install Playwright browser
+        run: npx playwright install --with-deps chromium
+      - run: npm run test:e2e
 
   database:
     runs-on: ubuntu-latest
@@ -44,6 +49,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.x'
+      - name: Build with Roslyn analyzers
+        run: dotnet build backend/ClassPilot.Api.csproj --nologo --warnaserror
+      - name: Verify Roslyn analyzer formatting
+        run: dotnet format backend/ClassPilot.Api.csproj analyzers --verify-no-changes --no-restore
       - name: Apply EF Core migrations
         env:
           CLASSPILOT_DATABASE_URL: Host=127.0.0.1;Port=5432;Database=classpilot_test;Username=postgres;Password=classpilot-ci-password

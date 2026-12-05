@@ -108,9 +108,7 @@ describe('SettingsPage local backend', () => {
     await flushPromises();
     await wrapper.get('button').trigger('click');
 
-    const logoDropzone = wrapper.get(
-      '[role="button"][aria-label="Choose or drop a school logo"]',
-    );
+    const logoDropzone = wrapper.get('[role="button"][aria-label="Choose or drop a school logo"]');
     expect(logoDropzone.text()).toContain('Click to choose or drag and drop');
 
     const inputClick = vi.spyOn(HTMLInputElement.prototype, 'click');

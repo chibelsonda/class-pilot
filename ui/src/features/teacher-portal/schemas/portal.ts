@@ -3,10 +3,7 @@ import { emptyOrUuidSchema } from '@/shared/schemas/identifiers';
 
 const clockTimeSchema = z
   .string()
-  .regex(
-    /^([01]\d|2[0-3]):(?:00|15|30|45)$/,
-    'Use 15-minute increments (:00, :15, :30, or :45).',
-  );
+  .regex(/^([01]\d|2[0-3]):(?:00|15|30|45)$/, 'Use 15-minute increments (:00, :15, :30, or :45).');
 
 export const teacherAccountLinkSchema = z.object({
   membership_uuid: emptyOrUuidSchema('Select a valid school member'),

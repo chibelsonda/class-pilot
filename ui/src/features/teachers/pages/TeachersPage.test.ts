@@ -152,7 +152,9 @@ describe('TeachersPage', () => {
     await addButton?.trigger('click');
 
     expect(wrapper.find('#teacher-photo-input').exists()).toBe(true);
-    const photoDropzone = wrapper.get('[role="button"][aria-label="Choose or drop a teacher photo"]');
+    const photoDropzone = wrapper.get(
+      '[role="button"][aria-label="Choose or drop a teacher photo"]',
+    );
     expect(photoDropzone.text()).toContain('Click to choose or drag and drop');
 
     const inputClick = vi.spyOn(HTMLInputElement.prototype, 'click');

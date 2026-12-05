@@ -131,10 +131,7 @@ export async function uploadTeacherPhoto(
   return response.data.asset_uuid;
 }
 
-export async function removeTeacherPhoto(
-  schoolUuid: string,
-  teacherUuid: string,
-): Promise<void> {
+export async function removeTeacherPhoto(schoolUuid: string, teacherUuid: string): Promise<void> {
   await requestApi(
     `/schools/${schoolUuid}/media/teachers/${teacherUuid}/photo`,
     backendSuccessResponseSchema,

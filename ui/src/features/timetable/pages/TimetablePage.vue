@@ -288,7 +288,10 @@ const visibleEntries = computed(() =>
     : entries.value,
 );
 watch(subjectFilterOptions, (options) => {
-  if (selectedSubjectUuid.value && !options.some((subject) => subject.uuid === selectedSubjectUuid.value)) {
+  if (
+    selectedSubjectUuid.value &&
+    !options.some((subject) => subject.uuid === selectedSubjectUuid.value)
+  ) {
     selectedSubjectUuid.value = '';
   }
 });
@@ -837,10 +840,7 @@ async function publishSchedule(): Promise<void> {
       Loading {{ displaySource }}…
     </div>
 
-    <div
-      v-else-if="visibleEntries.length"
-      class="mt-8"
-    >
+    <div v-else-if="visibleEntries.length" class="mt-8">
       <TimetableTimelineGrid
         :entries="visibleEntries"
         :days="days"

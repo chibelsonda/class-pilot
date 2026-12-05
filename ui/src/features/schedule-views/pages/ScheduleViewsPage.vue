@@ -457,10 +457,7 @@ function printView(): void {
         </article>
       </div>
 
-      <div
-        v-if="entries.length"
-        class="mt-7"
-      >
+      <div v-if="entries.length" class="mt-7">
         <TimetableTimelineGrid
           :entries="entries"
           :days="days"

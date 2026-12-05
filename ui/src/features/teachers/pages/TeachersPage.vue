@@ -543,7 +543,7 @@ watch(schoolUuid, () => {
               :aria-invalid="Boolean(errors.email)"
             />
             <span v-if="errors.email" class="form-error">{{ errors.email }}</span>
-            </label>
+          </label>
           <div class="rounded-xl border border-slate-200 p-4 dark:border-slate-700">
             <span class="form-label">Teacher photo</span>
             <div
@@ -595,7 +595,11 @@ watch(schoolUuid, () => {
                 class="mx-auto text-brand-600 dark:text-brand-400"
               />
               <p class="mt-2 text-sm font-semibold text-slate-900 dark:text-white">
-                {{ teacherPhotoPreviewUrl && !photoPreviewFailed ? 'Click to replace or drag and drop' : 'Click to choose or drag and drop' }}
+                {{
+                  teacherPhotoPreviewUrl && !photoPreviewFailed
+                    ? 'Click to replace or drag and drop'
+                    : 'Click to choose or drag and drop'
+                }}
               </p>
               <p id="teacher-photo-help" class="mt-1 text-xs text-slate-500 dark:text-slate-400">
                 PNG, JPEG, or WebP up to 2 MB.
@@ -608,8 +612,15 @@ watch(schoolUuid, () => {
                 Selected: {{ photoFile.name }}
               </p>
             </div>
-            <label v-if="editingTeacher?.photo_asset_uuid" class="mt-3 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300">
-              <input v-model="removePhoto" type="checkbox" class="size-4 rounded border-slate-300 text-brand-700" />
+            <label
+              v-if="editingTeacher?.photo_asset_uuid"
+              class="mt-3 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"
+            >
+              <input
+                v-model="removePhoto"
+                type="checkbox"
+                class="size-4 rounded border-slate-300 text-brand-700"
+              />
               Remove the current photo
             </label>
           </div>

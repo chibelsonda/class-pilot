@@ -7,6 +7,7 @@ ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 REMOTE="${CLASSPILOT_REMOTE:-root@139.59.127.100}"
 REMOTE_ROOT="${CLASSPILOT_REMOTE_ROOT:-/opt/class-pilot}"
 EXAM_REVIEWER_ROOT="${EXAM_REVIEWER_ROOT:-/opt/exam-reviewer}"
+EXAM_REVIEWER_API_CONTAINER="${EXAM_REVIEWER_API_CONTAINER:-}"
 PUBLIC_ORIGIN="${CLASSPILOT_PUBLIC_ORIGIN:-https://class.cyfrintech.com}"
 API_IMAGE="class-pilot-api:local"
 ENV_FILE="${CLASSPILOT_REMOTE_ENV_FILE:-/etc/class-pilot/class-pilot.env}"
@@ -34,6 +35,7 @@ Environment overrides:
   CLASSPILOT_PUBLIC_ORIGIN       Browser origin (default: https://class.cyfrintech.com)
   CLASSPILOT_REMOTE_ROOT         ClassPilot remote root (default: /opt/class-pilot)
   EXAM_REVIEWER_ROOT             Existing stack root (default: /opt/exam-reviewer)
+  EXAM_REVIEWER_API_CONTAINER    Existing API container (auto-detected when omitted)
   CLASSPILOT_REMOTE_ENV_FILE     Remote secrets path (default: /etc/class-pilot/class-pilot.env)
 
 The script never transfers local .env files. On first run it creates the remote secrets file
@@ -72,13 +74,20 @@ printf 'Checking the existing Docker stack on %s\n' "$REMOTE"
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$REMOTE" \
     "docker network inspect '$STACK_NETWORK' >/dev/null && docker ps --format '{{.Names}}\t{{.Status}}' | grep -E '^exam-reviewer-(caddy|postgres)-1'"
 
+if [[ -z "$EXAM_REVIEWER_API_CONTAINER" ]]; then
+    EXAM_REVIEWER_API_CONTAINER="$(ssh -o BatchMode=yes "$REMOTE" \
+        "docker ps --format '{{.Names}}' | grep -E '^exam-reviewer-(api|backend)-1$' | head -n 1 || true")"
+fi
+[[ -n "$EXAM_REVIEWER_API_CONTAINER" ]] || die "the existing ExamReviewer API container was not found"
+printf 'Using the existing ExamReviewer API container: %s\n' "$EXAM_REVIEWER_API_CONTAINER"
+
 printf 'Preparing isolated ClassPilot database credentials\n'
 DB_PASSWORD="$(ssh -o BatchMode=yes "$REMOTE" \
     "sed -n 's/^CLASSPILOT_DATABASE_URL=.*Password=\\([^;]*\\).*$/\\1/p' '$ENV_FILE' 2>/dev/null | head -n 1 || true")"
 JWT_KEY="$(ssh -o BatchMode=yes "$REMOTE" \
     "sed -n 's/^CLASSPILOT_JWT_SIGNING_KEY=//p' '$ENV_FILE' 2>/dev/null | head -n 1 || true")"
 RESEND_API_KEY="$(ssh -o BatchMode=yes "$REMOTE" \
-    "docker inspect exam-reviewer-api-1 --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^Email__ResendApiKey=//p' | head -n 1 || true")"
+    "docker inspect '$EXAM_REVIEWER_API_CONTAINER' --format '{{range .Config.Env}}{{println .}}{{end}}' 2>/dev/null | sed -n 's/^Email__ResendApiKey=//p' | head -n 1 || true")"
 if [[ -z "$DB_PASSWORD" ]]; then
     DB_PASSWORD="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-40)"
 fi

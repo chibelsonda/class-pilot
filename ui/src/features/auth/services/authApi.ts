@@ -27,11 +27,9 @@ export async function register(
 }
 
 export async function refreshSession(): Promise<AuthSession> {
-  const response = await requestPublicApi(
-    '/auth/refresh',
-    backendAuthResponseSchema,
-    { method: 'POST' },
-  );
+  const response = await requestPublicApi('/auth/refresh', backendAuthResponseSchema, {
+    method: 'POST',
+  });
   return toAuthSession(response.data);
 }
 

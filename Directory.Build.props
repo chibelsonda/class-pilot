@@ -1,0 +1,8 @@
+<Project>
+  <PropertyGroup>
+    <!-- Use the .NET SDK's built-in Roslyn analyzers for every C# project. -->
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+  </PropertyGroup>
+</Project>

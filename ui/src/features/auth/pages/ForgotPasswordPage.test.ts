@@ -39,12 +39,16 @@ describe('ForgotPasswordPage', () => {
   });
 
   it('keeps the submit action disabled while the request is pending', async () => {
-    mocks.requestPasswordReset.mockReset().mockImplementation(() => new Promise<void>(() => undefined));
+    mocks.requestPasswordReset
+      .mockReset()
+      .mockImplementation(() => new Promise<void>(() => undefined));
     const wrapper = await mountPage();
 
     await wrapper.get('input[name="email"]').setValue('teacher@example.test');
     await wrapper.get('form').trigger('submit.prevent');
-    await vi.waitFor(() => expect(mocks.requestPasswordReset).toHaveBeenCalledWith('teacher@example.test'));
+    await vi.waitFor(() =>
+      expect(mocks.requestPasswordReset).toHaveBeenCalledWith('teacher@example.test'),
+    );
     expect(wrapper.get('button[type="submit"]').attributes('disabled')).toBe('');
     expect(wrapper.get('button[type="submit"]').attributes('aria-busy')).toBe('true');
     wrapper.unmount();

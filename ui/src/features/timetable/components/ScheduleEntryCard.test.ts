@@ -30,9 +30,7 @@ describe('ScheduleEntryCard', () => {
     });
 
     expect(wrapper.text()).toContain('Conflict');
-    expect(wrapper.get('article').attributes('aria-label')).toBe(
-      'Conflict: English 101 for Mars',
-    );
+    expect(wrapper.get('article').attributes('aria-label')).toBe('Conflict: English 101 for Mars');
     expect(wrapper.get('article').classes()).toContain('ring-2');
   });
 
@@ -47,9 +45,7 @@ describe('ScheduleEntryCard', () => {
     });
 
     expect(wrapper.text()).not.toContain('Section or learning-group conflict');
-    expect(wrapper.get('article').attributes('aria-label')).toBe(
-      'Conflict: English 101 for Mars',
-    );
+    expect(wrapper.get('article').attributes('aria-label')).toBe('Conflict: English 101 for Mars');
   });
 
   it('exposes a keyboard-operable action menu for move and swap', async () => {

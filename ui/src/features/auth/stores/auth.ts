@@ -76,12 +76,18 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function requestPasswordReset(email: string): Promise<void> {
-    if (!isBackendConfigured) return Promise.reject(new Error('The local backend is not configured.'));
+    if (!isBackendConfigured)
+      return Promise.reject(new Error('The local backend is not configured.'));
     return authApi.requestPasswordReset(email);
   }
 
-  function updatePassword(token: string, password: string, passwordConfirmation: string): Promise<void> {
-    if (!isBackendConfigured) return Promise.reject(new Error('The local backend is not configured.'));
+  function updatePassword(
+    token: string,
+    password: string,
+    passwordConfirmation: string,
+  ): Promise<void> {
+    if (!isBackendConfigured)
+      return Promise.reject(new Error('The local backend is not configured.'));
     return authApi.resetPassword(token, password, passwordConfirmation);
   }
 
