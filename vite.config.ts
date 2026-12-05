@@ -7,6 +7,6 @@ export default defineConfig({
   envDir: fileURLToPath(new URL('.', import.meta.url)),
   plugins: [vue()],
   resolve: { alias: { '@': fileURLToPath(new URL('./ui/src', import.meta.url)) } },
-  build: { target: 'es2022', sourcemap: true },
+  build: { target: 'es2022', sourcemap: false },
   worker: { format: 'es' },
 });

@@ -148,11 +148,21 @@ printf 'Applying EF Core migrations and starting the API\n'
 ssh -o BatchMode=yes "$REMOTE" "docker compose -f '$REMOTE_ROOT/source/deploy/docker/docker-compose.class-pilot.yml' run --rm api migrate-database; docker compose -f '$REMOTE_ROOT/source/deploy/docker/docker-compose.class-pilot.yml' up -d"
 
 printf 'Updating the existing Caddy container\n'
-ssh -o BatchMode=yes "$REMOTE" "if ! grep -qF '# BEGIN CLASSPILOT' '$EXAM_REVIEWER_ROOT/deploy/Caddyfile'; then cat >> '$EXAM_REVIEWER_ROOT/deploy/Caddyfile' <<'CADDY'
+ssh -o BatchMode=yes "$REMOTE" "if grep -qF '# BEGIN CLASSPILOT' '$EXAM_REVIEWER_ROOT/deploy/Caddyfile'; then sed -i '/# BEGIN CLASSPILOT/,/# END CLASSPILOT/d' '$EXAM_REVIEWER_ROOT/deploy/Caddyfile'; fi; cat >> '$EXAM_REVIEWER_ROOT/deploy/Caddyfile' <<'CADDY'
 
 # BEGIN CLASSPILOT
 $CADDY_SITE_ADDRESS {
 	encode zstd gzip
+	header {
+		X-Content-Type-Options \"nosniff\"
+		Referrer-Policy \"strict-origin-when-cross-origin\"
+		Permissions-Policy \"camera=(), microphone=(), geolocation=()\"
+		X-Frame-Options \"DENY\"
+		Cross-Origin-Opener-Policy \"same-origin\"
+		Cross-Origin-Resource-Policy \"same-origin\"
+		Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'\"
+		-Server
+	}
 	handle /api/* {
 		reverse_proxy classpilot-api:8080
 	}
@@ -167,7 +177,7 @@ $CADDY_SITE_ADDRESS {
 }
 # END CLASSPILOT
 CADDY
-fi; docker exec exam-reviewer-caddy-1 caddy validate --config /etc/caddy/Caddyfile; docker exec exam-reviewer-caddy-1 caddy reload --config /etc/caddy/Caddyfile"
+docker exec exam-reviewer-caddy-1 caddy validate --config /etc/caddy/Caddyfile; docker exec exam-reviewer-caddy-1 caddy reload --config /etc/caddy/Caddyfile"
 
 printf 'Running deployment smoke checks\n'
 ssh -o BatchMode=yes "$REMOTE" "for attempt in \$(seq 1 30); do curl --fail --silent http://127.0.0.1/health/ready >/dev/null && break; sleep 1; done; curl --fail --silent --show-error http://127.0.0.1/ >/dev/null; docker ps --format '{{.Names}}\t{{.Status}}' | grep -E '^class-pilot-api|^exam-reviewer-(caddy|postgres)-1'"

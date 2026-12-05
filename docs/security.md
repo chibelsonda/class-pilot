@@ -28,6 +28,8 @@
 - Imports, reports, and exports validate bounded input and neutralize spreadsheet formula content.
 - CSP, secure response headers, authentication rate limits, request-size limits, and health checks
   are configured at the application boundary.
+- Refresh tokens are rotated server-side and delivered only in `HttpOnly`, `SameSite=Lax` cookies;
+  access tokens remain in memory and are never persisted in browser storage.
 - Logs omit credentials, tokens, snapshots, result entries, claim codes, recipient addresses, and
   internal database identifiers.
 

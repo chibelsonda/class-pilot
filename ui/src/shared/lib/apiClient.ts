@@ -77,7 +77,11 @@ async function executeApiRequest<T>(
   headers.set('Accept', 'application/json');
   if (accessToken) headers.set('Authorization', `Bearer ${accessToken}`);
 
-  const response = await fetch(apiUrl(path), { ...init, headers });
+  const response = await fetch(apiUrl(path), {
+    ...init,
+    credentials: init?.credentials ?? 'include',
+    headers,
+  });
 
   if (response.status === 401 && accessToken && canRefresh) {
     const refreshed = await refreshAuthenticatedSession();
@@ -126,7 +130,11 @@ async function executeBlobRequest(
   const headers = new Headers(init?.headers);
   headers.set('Accept', 'image/avif,image/webp,image/png,image/jpeg');
   headers.set('Authorization', `Bearer ${accessToken}`);
-  const response = await fetch(apiUrl(path), { ...init, headers });
+  const response = await fetch(apiUrl(path), {
+    ...init,
+    credentials: init?.credentials ?? 'include',
+    headers,
+  });
 
   if (response.status === 401 && canRefresh) {
     const refreshed = await refreshAuthenticatedSession();

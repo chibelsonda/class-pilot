@@ -10,7 +10,6 @@ export const backendAuthUserSchema = z.object({
 
 export const backendAuthSessionSchema = z.object({
   access_token: z.string().min(1),
-  refresh_token: z.string().min(1),
   expires_at: z.string().min(1),
   user: backendAuthUserSchema,
 });
@@ -32,7 +31,6 @@ export interface AuthUser {
 
 export interface AuthSession {
   accessToken: string;
-  refreshToken: string;
   expiresAt: string;
   user: AuthUser;
 }
@@ -40,7 +38,6 @@ export interface AuthSession {
 export function toAuthSession(session: BackendAuthSession): AuthSession {
   return {
     accessToken: session.access_token,
-    refreshToken: session.refresh_token,
     expiresAt: session.expires_at,
     user: {
       id: session.user.uuid,
@@ -50,15 +47,3 @@ export function toAuthSession(session: BackendAuthSession): AuthSession {
     },
   };
 }
-
-export const storedAuthSessionSchema = z.object({
-  accessToken: z.string().min(1),
-  refreshToken: z.string().min(1),
-  expiresAt: z.string().min(1),
-  user: z.object({
-    id: uuidSchema,
-    email: z.string().email(),
-    displayName: z.string().min(1),
-    role: z.string().min(1),
-  }),
-});

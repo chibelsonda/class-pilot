@@ -26,11 +26,11 @@ export async function register(
   return toAuthSession(response.data);
 }
 
-export async function refreshSession(refreshToken: string): Promise<AuthSession> {
+export async function refreshSession(): Promise<AuthSession> {
   const response = await requestPublicApi(
     '/auth/refresh',
     backendAuthResponseSchema,
-    createJsonRequest({ refresh_token: refreshToken }),
+    { method: 'POST' },
   );
   return toAuthSession(response.data);
 }

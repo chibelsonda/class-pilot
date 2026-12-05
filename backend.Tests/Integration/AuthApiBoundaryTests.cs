@@ -35,17 +35,15 @@ public sealed class AuthApiBoundaryTests
     }
 
     [Fact]
-    public async Task Refresh_rejects_an_empty_token_with_the_standard_error_contract()
+    public async Task Refresh_without_a_refresh_cookie_returns_unauthorized()
     {
         await using var factory = new ApiFactory();
         using var client = factory.CreateClient();
 
-        using var response = await client.PostAsJsonAsync(
-            "/api/v1/auth/refresh",
-            new { refresh_token = string.Empty });
+        using var response = await client.PostAsync("/api/v1/auth/refresh", content: null);
         var body = await response.Content.ReadAsStringAsync();
 
-        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Contains("\"success\":false", body, StringComparison.Ordinal);
     }
 

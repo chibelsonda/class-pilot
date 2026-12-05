@@ -4,7 +4,6 @@ import { isAuthConfigured, isBackendConfigured } from '@/shared/lib/env';
 import { ApiError } from '@/shared/lib/apiClient';
 import * as authApi from '../services/authApi';
 import {
-  AUTH_SESSION_STORAGE_KEY,
   clearAuthSession,
   readAuthSession,
   writeAuthSession,
@@ -45,10 +44,6 @@ export const useAuthStore = defineStore('auth', () => {
   if (typeof document !== 'undefined') {
     document.addEventListener('visibilitychange', handleVisibilityChange);
   }
-  if (typeof window !== 'undefined') {
-    window.addEventListener('storage', handleStorageChange);
-  }
-
   async function initialize(): Promise<void> {
     if (initialized.value) return;
     if (!isBackendConfigured) {
@@ -109,6 +104,7 @@ export const useAuthStore = defineStore('auth', () => {
   async function initializeBackend(): Promise<void> {
     const stored = readAuthSession();
     if (!stored) {
+      await refreshBackendSession();
       initialized.value = true;
       return;
     }
@@ -142,22 +138,13 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   async function refreshBackendSession(): Promise<boolean> {
-    const current = readAuthSession() ?? session.value;
-    if (!current) return false;
-
     try {
-      setBackendSession(await authApi.refreshSession(current.refreshToken));
+      setBackendSession(await authApi.refreshSession());
       return true;
     } catch (error: unknown) {
       const invalidRefreshToken =
         error instanceof ApiError && (error.status === 401 || error.status === 422);
       if (invalidRefreshToken) {
-        const latestSession = readAuthSession();
-        if (latestSession && latestSession.refreshToken !== current.refreshToken) {
-          session.value = latestSession;
-          scheduleSessionRefresh(latestSession);
-          return true;
-        }
         clearBackendSession();
       }
       return false;
@@ -204,20 +191,6 @@ export const useAuthStore = defineStore('auth', () => {
     } else {
       scheduleSessionRefresh(current);
     }
-  }
-
-  function handleStorageChange(event: StorageEvent): void {
-    if (event.key !== AUTH_SESSION_STORAGE_KEY) return;
-
-    const nextSession = readAuthSession();
-    if (!nextSession) {
-      clearRefreshTimer();
-      session.value = null;
-      return;
-    }
-
-    session.value = nextSession;
-    scheduleSessionRefresh(nextSession);
   }
 
   return {

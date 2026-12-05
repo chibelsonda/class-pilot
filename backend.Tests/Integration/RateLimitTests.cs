@@ -60,13 +60,11 @@ public sealed class RateLimitTests
 
         for (var attempt = 1; attempt <= RateLimitPolicies.RefreshAttemptsPerMinute + 1; attempt++)
         {
-            using var response = await client.PostAsJsonAsync(
-                "/api/v1/auth/refresh",
-                new { refresh_token = string.Empty });
+            using var response = await client.PostAsync("/api/v1/auth/refresh", content: null);
 
             if (attempt <= RateLimitPolicies.RefreshAttemptsPerMinute)
             {
-                Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+                Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
                 continue;
             }
 

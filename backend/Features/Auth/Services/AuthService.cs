@@ -18,7 +18,7 @@ public sealed class AuthService(AppDbContext dbContext, IOptions<JwtSettings> jw
 {
     private readonly JwtSettings jwtSettings = jwtOptions.Value;
 
-    public async Task<AuthSessionResponse> RegisterAsync(
+    public async Task<AuthSessionResult> RegisterAsync(
         RegisterRequest request,
         CancellationToken cancellationToken)
     {
@@ -44,7 +44,7 @@ public sealed class AuthService(AppDbContext dbContext, IOptions<JwtSettings> jw
         return response;
     }
 
-    public async Task<AuthSessionResponse?> LoginAsync(
+    public async Task<AuthSessionResult?> LoginAsync(
         LoginRequest request,
         CancellationToken cancellationToken)
     {
@@ -63,11 +63,11 @@ public sealed class AuthService(AppDbContext dbContext, IOptions<JwtSettings> jw
         return response;
     }
 
-    public async Task<AuthSessionResponse?> RefreshAsync(
-        RefreshTokenRequest request,
+    public async Task<AuthSessionResult?> RefreshAsync(
+        string suppliedRefreshToken,
         CancellationToken cancellationToken)
     {
-        var tokenHash = PasswordHasher.HashToken(request.RefreshToken.Trim());
+        var tokenHash = PasswordHasher.HashToken(suppliedRefreshToken.Trim());
         var now = DateTime.UtcNow;
         var session = await dbContext.AuthRefreshSessions
             .Include(candidate => candidate.User)
@@ -95,7 +95,7 @@ public sealed class AuthService(AppDbContext dbContext, IOptions<JwtSettings> jw
         await dbContext.SaveChangesAsync(cancellationToken);
     }
 
-    private AuthSessionResponse CreateSession(
+    private AuthSessionResult CreateSession(
         User user,
         DateTime now)
     {
@@ -112,7 +112,7 @@ public sealed class AuthService(AppDbContext dbContext, IOptions<JwtSettings> jw
         return CreateSessionResponse(user, session, now, refreshToken);
     }
 
-    private AuthSessionResponse CreateSessionResponse(
+    private AuthSessionResult CreateSessionResponse(
         User user,
         AuthRefreshSession session,
         DateTime now,
@@ -134,11 +134,12 @@ public sealed class AuthService(AppDbContext dbContext, IOptions<JwtSettings> jw
                 new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSettings.SigningKey)),
                 SecurityAlgorithms.HmacSha256)));
 
-        return new AuthSessionResponse(
-            accessToken,
-            refreshToken ?? throw new InvalidOperationException("Refresh token is required."),
-            expiresAt,
-            new AuthUserResponse(user.Uuid, user.Email, user.DisplayName, user.Role));
+        return new AuthSessionResult(
+            new AuthSessionResponse(
+                accessToken,
+                expiresAt,
+                new AuthUserResponse(user.Uuid, user.Email, user.DisplayName, user.Role)),
+            refreshToken ?? throw new InvalidOperationException("Refresh token is required."));
     }
 
     private static string NormalizeEmail(string email) => email.Trim().ToLowerInvariant();
@@ -146,3 +147,5 @@ public sealed class AuthService(AppDbContext dbContext, IOptions<JwtSettings> jw
     private static string CreateOpaqueToken()
         => Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
 }
+
+public sealed record AuthSessionResult(AuthSessionResponse Session, string RefreshToken);

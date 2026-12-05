@@ -19,7 +19,6 @@ describe('backend authentication API', () => {
       success: true,
       data: {
         access_token: 'synthetic-access-token',
-        refresh_token: 'synthetic-refresh-token',
         expires_at: '2026-12-04T00:00:00Z',
         user: {
           uuid: '10000000-0000-4000-8000-000000000001',
@@ -32,7 +31,6 @@ describe('backend authentication API', () => {
 
     await expect(signIn('admin@example.test', 'synthetic-password')).resolves.toEqual({
       accessToken: 'synthetic-access-token',
-      refreshToken: 'synthetic-refresh-token',
       expiresAt: '2026-12-04T00:00:00Z',
       user: {
         id: '10000000-0000-4000-8000-000000000001',
@@ -57,7 +55,6 @@ describe('backend authentication API', () => {
       success: true,
       data: {
         access_token: 'synthetic-access-token',
-        refresh_token: 'synthetic-refresh-token',
         expires_at: '2026-12-04T00:00:00Z',
         user: {
           uuid: '10000000-0000-4000-8000-000000000001',

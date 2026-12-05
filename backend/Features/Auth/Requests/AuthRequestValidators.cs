@@ -28,11 +28,3 @@ public sealed class LoginRequestValidator : AbstractValidator<LoginRequest>
         RuleFor(request => request.Password).NotEmpty().MaximumLength(128);
     }
 }
-
-public sealed class RefreshTokenRequestValidator : AbstractValidator<RefreshTokenRequest>
-{
-    public RefreshTokenRequestValidator()
-    {
-        RuleFor(request => request.RefreshToken).NotEmpty();
-    }
-}
