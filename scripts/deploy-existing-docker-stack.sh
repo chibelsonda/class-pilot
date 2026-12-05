@@ -36,8 +36,9 @@ Environment overrides:
   EXAM_REVIEWER_ROOT             Existing stack root (default: /opt/exam-reviewer)
   CLASSPILOT_REMOTE_ENV_FILE     Remote secrets path (default: /etc/class-pilot/class-pilot.env)
 
-The script never transfers .env files. On first run it creates the remote secrets file
-with a generated database password and JWT key; review it on the VPS before production use.
+The script never transfers local .env files. On first run it creates the remote secrets file
+with generated credentials; subsequent deployments preserve the existing database password and
+JWT signing key so active sessions are not invalidated by a routine deployment.
 EOF
 }
 
@@ -70,8 +71,16 @@ ssh -o BatchMode=yes -o ConnectTimeout=10 "$REMOTE" \
     "docker network inspect '$STACK_NETWORK' >/dev/null && docker ps --format '{{.Names}}\t{{.Status}}' | grep -E '^exam-reviewer-(caddy|postgres)-1'"
 
 printf 'Preparing isolated ClassPilot database credentials\n'
-DB_PASSWORD="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-40)"
-JWT_KEY="$(openssl rand -base64 96 | tr -dc 'A-Za-z0-9' | cut -c1-128)"
+DB_PASSWORD="$(ssh -o BatchMode=yes "$REMOTE" \
+    "sed -n 's/^CLASSPILOT_DATABASE_URL=.*Password=\\([^;]*\\).*$/\\1/p' '$ENV_FILE' 2>/dev/null | head -n 1 || true")"
+JWT_KEY="$(ssh -o BatchMode=yes "$REMOTE" \
+    "sed -n 's/^CLASSPILOT_JWT_SIGNING_KEY=//p' '$ENV_FILE' 2>/dev/null | head -n 1 || true")"
+if [[ -z "$DB_PASSWORD" ]]; then
+    DB_PASSWORD="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-40)"
+fi
+if [[ -z "$JWT_KEY" ]]; then
+    JWT_KEY="$(openssl rand -base64 96 | tr -dc 'A-Za-z0-9' | cut -c1-128)"
+fi
 [[ ${#DB_PASSWORD} -ge 32 && ${#JWT_KEY} -ge 64 ]] || die "failed to generate sufficiently long credentials"
 
 TMP_DIR="$(mktemp -d)"

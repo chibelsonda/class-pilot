@@ -90,6 +90,21 @@ before deployment. It does not transfer local `.env` files or create a second Po
 service. Override `CLASSPILOT_REMOTE` and `CLASSPILOT_PUBLIC_ORIGIN` before running it against
 another server.
 
+### Automatic production deployment from GitHub Actions
+
+The `CI` workflow deploys automatically after a push to `main` when both the frontend and database
+jobs pass. Pull requests never deploy. Configure these values in the GitHub `production` environment:
+
+- Variables: `CLASSPILOT_REMOTE`, `CLASSPILOT_PUBLIC_ORIGIN`, `CLASSPILOT_REMOTE_ROOT`, and
+  `EXAM_REVIEWER_ROOT`.
+- Secrets: `CLASSPILOT_DEPLOY_SSH_PRIVATE_KEY` and `CLASSPILOT_DEPLOY_KNOWN_HOSTS`.
+
+The deployment job uses the production environment boundary, serializes deployments, and runs the
+same deployment script used for a verified local deployment. If the production environment has
+required reviewers configured, GitHub will pause at that approval gate; remove required reviewers
+from that environment if completely unattended deployment is desired. Routine deployments preserve
+the existing production database password and JWT signing key.
+
 ## Invitation delivery
 
 Invitation delivery is not part of the local cutover yet. The backend returns an explicit delivery

@@ -63,3 +63,41 @@ jobs:
             -v ON_ERROR_STOP=1 \
             -f backend.Tests/Integration/tenant_boundary_fixture.sql
           dotnet test backend.Tests/ClassPilot.Api.Tests.csproj --nologo -v:minimal
+
+  deploy-production:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: [frontend, database]
+    runs-on: ubuntu-latest
+    environment: production
+    concurrency:
+      group: class-pilot-production
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v5
+      - name: Configure deployment SSH
+        env:
+          DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.CLASSPILOT_DEPLOY_SSH_PRIVATE_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.CLASSPILOT_DEPLOY_KNOWN_HOSTS }}
+        run: |
+          set -euo pipefail
+          test -n "$DEPLOY_SSH_PRIVATE_KEY" || { echo 'Missing CLASSPILOT_DEPLOY_SSH_PRIVATE_KEY environment secret.' >&2; exit 1; }
+          test -n "$DEPLOY_KNOWN_HOSTS" || { echo 'Missing CLASSPILOT_DEPLOY_KNOWN_HOSTS environment secret.' >&2; exit 1; }
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_PRIVATE_KEY" > "$HOME/.ssh/id_ed25519"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          chmod 644 "$HOME/.ssh/known_hosts"
+          ssh-keygen -y -f "$HOME/.ssh/id_ed25519" >/dev/null
+      - name: Deploy the tested main commit
+        env:
+          CLASSPILOT_REMOTE: ${{ vars.CLASSPILOT_REMOTE }}
+          CLASSPILOT_PUBLIC_ORIGIN: ${{ vars.CLASSPILOT_PUBLIC_ORIGIN }}
+          CLASSPILOT_REMOTE_ROOT: ${{ vars.CLASSPILOT_REMOTE_ROOT }}
+          EXAM_REVIEWER_ROOT: ${{ vars.EXAM_REVIEWER_ROOT }}
+        run: |
+          set -euo pipefail
+          : "${CLASSPILOT_REMOTE:?Set the production environment variable CLASSPILOT_REMOTE}"
+          : "${CLASSPILOT_PUBLIC_ORIGIN:?Set the production environment variable CLASSPILOT_PUBLIC_ORIGIN}"
+          : "${CLASSPILOT_REMOTE_ROOT:?Set the production environment variable CLASSPILOT_REMOTE_ROOT}"
+          : "${EXAM_REVIEWER_ROOT:?Set the production environment variable EXAM_REVIEWER_ROOT}"
+          bash scripts/deploy-existing-docker-stack.sh
