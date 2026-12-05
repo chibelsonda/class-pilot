@@ -46,6 +46,7 @@ environment file; quote connection strings and secrets:
     CLASSPILOT_DATABASE_URL='Host=127.0.0.1;Port=5432;Database=class_scheduler;Username=classpilot_api;Password=replace-me;Timeout=5;Command Timeout=10'
     CLASSPILOT_JWT_SIGNING_KEY='generate-a-long-random-value-with-a-password-manager'
     Scheduling__Worker__Enabled=false
+    ForwardedHeaders__KnownNetworks__0=127.0.0.0/8
 
 Generate the JWT key outside the repository, for example with a password manager or:
 

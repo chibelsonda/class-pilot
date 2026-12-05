@@ -1,4 +1,5 @@
 using ClassPilot.Api.Common.Api;
+using ClassPilot.Api.Common.Constants;
 using ClassPilot.Api.Features.Auth.Requests;
 using ClassPilot.Api.Features.Auth.Responses;
 using ClassPilot.Api.Features.Auth.Services;
@@ -6,6 +7,7 @@ using ClassPilot.Api.Common.Validation;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace ClassPilot.Api.Features.Auth.Controllers;
 
@@ -15,6 +17,7 @@ public sealed class AuthController(AuthService authService) : BaseApiController
 {
     [AllowAnonymous]
     [HttpPost("register")]
+    [EnableRateLimiting(RateLimitPolicies.AuthRegister)]
     public async Task<IActionResult> Register(
         RegisterRequest request,
         IValidator<RegisterRequest> validator,
@@ -27,6 +30,7 @@ public sealed class AuthController(AuthService authService) : BaseApiController
 
     [AllowAnonymous]
     [HttpPost("login")]
+    [EnableRateLimiting(RateLimitPolicies.AuthLogin)]
     public async Task<IActionResult> Login(
         LoginRequest request,
         IValidator<LoginRequest> validator,
@@ -41,6 +45,7 @@ public sealed class AuthController(AuthService authService) : BaseApiController
 
     [AllowAnonymous]
     [HttpPost("refresh")]
+    [EnableRateLimiting(RateLimitPolicies.AuthRefresh)]
     public async Task<IActionResult> Refresh(
         RefreshTokenRequest request,
         IValidator<RefreshTokenRequest> validator,
@@ -55,6 +60,7 @@ public sealed class AuthController(AuthService authService) : BaseApiController
 
     [Authorize]
     [HttpPost("logout")]
+    [EnableRateLimiting(RateLimitPolicies.AuthLogout)]
     public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
         var user = RequireAuthenticatedUser();

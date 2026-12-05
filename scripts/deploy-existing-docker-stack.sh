@@ -89,6 +89,7 @@ Storage__MaxFileSizeBytes=2097152
 Scheduling__Worker__Enabled=false
 Jwt__AccessTokenMinutes=120
 Jwt__RefreshTokenDays=30
+ForwardedHeaders__KnownNetworks__0=172.16.0.0/12
 EOF
 
 if [[ -f "$ROOT_DIR/.env.local" ]]; then

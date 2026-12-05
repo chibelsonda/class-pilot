@@ -134,6 +134,14 @@ API endpoints use stable, non-sensitive messages for authentication, authorizati
 
 ## Abuse controls
 
+ASP.NET Core applies an in-process fixed-window limiter to application endpoints. Feature endpoints
+allow 120 requests per minute per authenticated user (or per client IP before authentication), while
+login and registration allow 5 attempts per minute per client IP, while refresh and logout allow 30
+requests per minute per client IP or authenticated user. Health endpoints are excluded. Rejections
+return the standard API envelope, HTTP 429, and a `Retry-After` header. The deployment must configure trusted reverse-proxy networks
+through `ForwardedHeaders:KnownNetworks` so anonymous limits use the real client IP; the supplied
+Docker and Nginx deployment templates do this for their proxy networks.
+
 Migration `202612010025` preserves existing public signatures while applying per-user/per-school
 budgets to both tenant-creation contracts, invitation creation, imports, schedule persistence, teacher absence
 submission, billing intent, and advanced generation enqueueing. A rejected budget returns stable HTTP

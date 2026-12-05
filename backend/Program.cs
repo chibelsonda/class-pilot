@@ -12,6 +12,8 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using System.Globalization;
+using System.Net;
 using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -99,6 +101,36 @@ builder.Services.AddClassPilotAuthentication(builder.Configuration, builder.Envi
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
 {
     options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = 1;
+
+    foreach (var value in builder.Configuration
+        .GetSection("ForwardedHeaders:KnownNetworks")
+        .Get<string[]>() ?? [])
+    {
+        var parts = value.Split('/', 2, StringSplitOptions.TrimEntries);
+        if (parts.Length != 2
+            || !IPAddress.TryParse(parts[0], out var address)
+            || !int.TryParse(parts[1], out var prefixLength))
+        {
+            throw new InvalidOperationException(
+                $"ForwardedHeaders:KnownNetworks contains an invalid network: '{value}'.");
+        }
+
+        options.KnownIPNetworks.Add(new System.Net.IPNetwork(address, prefixLength));
+    }
+
+    foreach (var value in builder.Configuration
+        .GetSection("ForwardedHeaders:KnownProxies")
+        .Get<string[]>() ?? [])
+    {
+        if (!IPAddress.TryParse(value, out var address))
+        {
+            throw new InvalidOperationException(
+                $"ForwardedHeaders:KnownProxies contains an invalid address: '{value}'.");
+        }
+
+        options.KnownProxies.Add(address);
+    }
 });
 
 builder.Services.AddRateLimiter(options =>
@@ -106,20 +138,27 @@ builder.Services.AddRateLimiter(options =>
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     options.OnRejected = async (context, cancellationToken) =>
     {
+        if (context.Lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter))
+        {
+            context.HttpContext.Response.Headers.RetryAfter =
+                Math.Ceiling(retryAfter.TotalSeconds).ToString(CultureInfo.InvariantCulture);
+        }
+
         context.HttpContext.Response.ContentType = "application/json";
         await context.HttpContext.Response.WriteAsJsonAsync(
             ApiResponse.Fail("Too many requests. Please wait a moment and try again."),
             cancellationToken);
     };
     options.AddPolicy(RateLimitPolicies.ApiRead, context =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            $"{context.Connection.RemoteIpAddress}|{context.Request.Path}",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 120,
-                Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0
-            }));
+        CreateRateLimitPartition(context, RateLimitPolicies.ApiRequestsPerMinute));
+    options.AddPolicy(RateLimitPolicies.AuthLogin, context =>
+        CreateRateLimitPartition(context, RateLimitPolicies.LoginAttemptsPerMinute));
+    options.AddPolicy(RateLimitPolicies.AuthRegister, context =>
+        CreateRateLimitPartition(context, RateLimitPolicies.RegistrationAttemptsPerMinute));
+    options.AddPolicy(RateLimitPolicies.AuthRefresh, context =>
+        CreateRateLimitPartition(context, RateLimitPolicies.RefreshAttemptsPerMinute));
+    options.AddPolicy(RateLimitPolicies.AuthLogout, context =>
+        CreateRateLimitPartition(context, RateLimitPolicies.LogoutRequestsPerMinute));
 });
 
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
@@ -174,5 +213,24 @@ if (app.Environment.IsDevelopment())
 app.MapControllers();
 
 await app.RunAsync();
+
+static RateLimitPartition<string> CreateRateLimitPartition(HttpContext context, int permitLimit)
+{
+    var authenticatedUser = context.User.FindFirst("sub")?.Value;
+    var remoteAddress = context.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+    var partitionKey = string.IsNullOrWhiteSpace(authenticatedUser)
+        ? $"ip:{remoteAddress}"
+        : $"user:{authenticatedUser}";
+
+    return RateLimitPartition.GetFixedWindowLimiter(
+        partitionKey,
+        _ => new FixedWindowRateLimiterOptions
+        {
+            PermitLimit = permitLimit,
+            Window = TimeSpan.FromMinutes(1),
+            QueueLimit = 0,
+            AutoReplenishment = true
+        });
+}
 
 public partial class Program;
