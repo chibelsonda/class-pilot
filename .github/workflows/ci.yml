@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm test
+      - run: npm run build
+
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: classpilot-ci-password
+          POSTGRES_DB: classpilot_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d classpilot_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.x'
+      - name: Apply EF Core migrations
+        env:
+          CLASSPILOT_DATABASE_URL: Host=127.0.0.1;Port=5432;Database=classpilot_test;Username=postgres;Password=classpilot-ci-password
+          CLASSPILOT_JWT_SIGNING_KEY: ci-only-signing-key-with-at-least-32-characters
+        run: dotnet run --project backend/ClassPilot.Api.csproj -- migrate-database
+      - name: Run backend integration tests
+        shell: bash
+        env:
+          CLASSPILOT_TEST_CONNECTION_STRING: Host=127.0.0.1;Port=5432;Database=classpilot_test;Username=postgres;Password=classpilot-ci-password
+          CLASSPILOT_TEST_TENANT_A_USER_ID: 90000000-0000-4000-8000-000000000001
+          CLASSPILOT_TEST_TENANT_A_SCHOOL_UUID: 10000000-0000-4000-8000-000000000001
+          CLASSPILOT_TEST_TENANT_B_USER_ID: 90000000-0000-4000-8000-000000000002
+          CLASSPILOT_TEST_TENANT_B_SCHOOL_UUID: 10000000-0000-4000-8000-000000000010
+        run: |
+          set -euo pipefail
+          psql "$CLASSPILOT_TEST_CONNECTION_STRING" -v ON_ERROR_STOP=1 \
+            -f backend.Tests/Integration/tenant_boundary_fixture.sql
+          dotnet test backend.Tests/ClassPilot.Api.Tests.csproj --nologo -v:minimal

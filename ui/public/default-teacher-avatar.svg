@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-label="Default teacher profile image">
+  <rect width="160" height="160" rx="80" fill="#eef2ff"/>
+  <circle cx="80" cy="62" r="29" fill="#a5b4fc"/>
+  <path d="M29 142c4-31 24-49 51-49s47 18 51 49" fill="#6366f1"/>
+  <path d="m43 48 37-20 37 20-37 20-37-20Z" fill="#4338ca"/>
+  <path d="M108 53v22" fill="none" stroke="#4338ca" stroke-width="7" stroke-linecap="round"/>
+</svg>

@@ -1,0 +1,346 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer components {
+  .form-label {
+    @apply text-sm font-normal text-slate-700 dark:text-slate-300;
+  }
+
+  .form-input {
+    @apply mt-1.5 w-full rounded-lg border border-slate-400 bg-white px-3 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 dark:border-slate-500 dark:bg-slate-950 dark:text-white;
+  }
+
+  .form-input[aria-invalid='true'] {
+    @apply border-red-500 outline-none ring-4 ring-red-500/15 focus:border-red-500 dark:border-red-500;
+  }
+
+  .form-error {
+    @apply mt-1 block text-sm text-red-600 dark:text-red-400;
+  }
+
+  .form-checkbox-row {
+    @apply flex items-start gap-3;
+  }
+
+  .form-drawer-actions {
+    @apply grid w-full grid-cols-2 gap-3;
+  }
+
+  .form-drawer-actions > button {
+    @apply min-w-0 w-full;
+  }
+
+  .form-control-frame:not([aria-invalid='true']) {
+    border-color: var(--form-control-border);
+  }
+}
+
+:root {
+  color-scheme: light;
+  --form-control-border: #94a3b8;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  font-family:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI Variable', 'Segoe UI', 'Helvetica Neue', Arial,
+    sans-serif;
+}
+
+:root.dark {
+  color-scheme: dark;
+  --form-control-border: #64748b;
+}
+
+html {
+  min-width: 320px;
+  background: #f4f7f5;
+  /* Keep page content fixed when overlays or route content change scrollbar visibility. */
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  font-size: 1rem;
+  font-weight: 350;
+  line-height: 1.625;
+  font-variant-numeric: tabular-nums;
+  color: #0b0f0e;
+  background: #f4f7f5;
+  letter-spacing: 0.01em;
+}
+
+.sidebar-scroll-area {
+  scrollbar-color: transparent transparent;
+  scrollbar-width: thin;
+}
+
+.sidebar-shell:hover .sidebar-scroll-area,
+.sidebar-shell:focus-within .sidebar-scroll-area,
+.sidebar-scroll-area.is-scrolling {
+  scrollbar-color: #94a3b8 transparent;
+}
+
+.sidebar-scroll-area::-webkit-scrollbar {
+  width: 8px;
+}
+
+.sidebar-scroll-area::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.sidebar-scroll-area::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 9999px;
+  background-color: transparent;
+  background-clip: padding-box;
+}
+
+.sidebar-shell:hover .sidebar-scroll-area::-webkit-scrollbar-thumb,
+.sidebar-shell:focus-within .sidebar-scroll-area::-webkit-scrollbar-thumb,
+.sidebar-scroll-area.is-scrolling::-webkit-scrollbar-thumb {
+  background-color: #94a3b8;
+}
+
+.dark .sidebar-shell:hover .sidebar-scroll-area,
+.dark .sidebar-shell:focus-within .sidebar-scroll-area,
+.dark .sidebar-scroll-area.is-scrolling {
+  scrollbar-color: #64748b transparent;
+}
+
+.dark .sidebar-shell:hover .sidebar-scroll-area::-webkit-scrollbar-thumb,
+.dark .sidebar-shell:focus-within .sidebar-scroll-area::-webkit-scrollbar-thumb,
+.dark .sidebar-scroll-area.is-scrolling::-webkit-scrollbar-thumb {
+  background-color: #64748b;
+}
+
+/* Keep the light-theme application text contract explicit and high-contrast.
+   These overrides affect text only; the slate palette used by borders and
+   backgrounds remains unchanged. */
+:root:not(.dark) body,
+:root:not(.dark) .text-slate-950 {
+  color: #000;
+}
+
+:root:not(.dark) .text-slate-900 {
+  color: #000;
+}
+
+:root:not(.dark) .text-slate-800 {
+  color: #404040;
+}
+
+:root:not(.dark) .text-slate-700 {
+  color: #000;
+}
+
+:root:not(.dark) .text-slate-600 {
+  color: #000;
+}
+
+:root:not(.dark) .text-slate-400,
+:root:not(.dark) .text-slate-500 {
+  color: #000;
+}
+
+:root:not(.dark) .placeholder\:text-slate-400::placeholder {
+  color: #525252;
+  opacity: 1;
+}
+
+.dark body {
+  color: #e5e7eb;
+  background: #0d0d0d;
+}
+
+.dark .text-slate-200,
+.dark .dark\:text-slate-200 {
+  color: #f5f5f5;
+}
+
+.dark .text-slate-300,
+.dark .dark\:text-slate-300 {
+  color: #e5e5e5;
+}
+
+.dark .text-slate-400,
+.dark .dark\:text-slate-400 {
+  color: #d4d4d4;
+}
+
+.dark .text-slate-500,
+.dark .dark\:text-slate-500 {
+  color: #b8b8b8;
+}
+
+.dark .text-slate-600,
+.dark .dark\:text-slate-600 {
+  color: #a3a3a3;
+}
+
+.dark .text-slate-700,
+.dark .dark\:text-slate-700 {
+  color: #d4d4d4;
+}
+
+.dark .text-slate-800,
+.dark .dark\:text-slate-800 {
+  color: #e5e5e5;
+}
+
+.dark .text-slate-900,
+.dark .dark\:text-slate-900,
+.dark .text-slate-950,
+.dark .dark\:text-slate-950 {
+  color: #fafafa;
+}
+
+.dark .placeholder\:text-slate-400::placeholder {
+  color: #a3a3a3;
+}
+
+.dark .dark\:border-slate-700 {
+  border-color: #404040;
+}
+
+/* Keep every native form-control boundary visible across feature pages.
+   Validation and focus selectors remain more specific and retain their status colors. */
+:root :where(input, select, textarea):not([aria-invalid='true']):not(:focus) {
+  border-color: var(--form-control-border);
+}
+
+/* Keep legacy semantic feedback readable until every page uses AppAlert. */
+.dark [role='alert']:not([data-tone]).bg-red-50 {
+  background-color: rgb(69 10 10 / 0.45);
+}
+
+.dark [role='alert']:not([data-tone]).border-red-200 {
+  border-color: #7f1d1d;
+}
+
+.dark [role='alert']:not([data-tone]).text-red-700,
+.dark [role='alert']:not([data-tone]).text-red-800,
+.dark [role='alert']:not([data-tone]).text-red-900 {
+  color: #fecaca;
+}
+
+.dark [role='alert']:not([data-tone]).bg-amber-50 {
+  background-color: rgb(69 26 3 / 0.45);
+}
+
+.dark [role='alert']:not([data-tone]).border-amber-200 {
+  border-color: #78350f;
+}
+
+.dark [role='alert']:not([data-tone]).text-amber-800,
+.dark [role='alert']:not([data-tone]).text-amber-900,
+.dark [role='alert']:not([data-tone]).text-amber-950 {
+  color: #fde68a;
+}
+
+.dark [role='status']:not([data-tone]).bg-emerald-50 {
+  background-color: rgb(2 44 34 / 0.45);
+}
+
+.dark [role='status']:not([data-tone]).border-emerald-200 {
+  border-color: #065f46;
+}
+
+.dark [role='status']:not([data-tone]).text-emerald-700,
+.dark [role='status']:not([data-tone]).text-emerald-800,
+.dark [role='status']:not([data-tone]).text-emerald-900,
+.dark [role='status']:not([data-tone]).text-emerald-950 {
+  color: #a7f3d0;
+}
+
+.dark [role='status']:not([data-tone]).bg-sky-50 {
+  background-color: rgb(8 47 73 / 0.45);
+}
+
+.dark [role='status']:not([data-tone]).border-sky-200 {
+  border-color: #075985;
+}
+
+.dark [role='status']:not([data-tone]).text-sky-700,
+.dark [role='status']:not([data-tone]).text-sky-800,
+.dark [role='status']:not([data-tone]).text-sky-900,
+.dark [role='status']:not([data-tone]).text-sky-950 {
+  color: #bae6fd;
+}
+
+/* Suppress legacy page feedback behind an open drawer. Shared AppAlert instances
+   move into the elevated notification viewport below. */
+:root[data-form-drawer-open] #main-content [data-app-alert],
+:root[data-form-drawer-open] #main-content [role='alert'],
+:root[data-form-drawer-open] #main-content [role='status'] {
+  visibility: hidden;
+}
+
+:root[data-form-drawer-open] [data-form-drawer] [data-app-alert],
+:root[data-form-drawer-open] [data-form-drawer] [role='alert'],
+:root[data-form-drawer-open] [data-form-drawer] [role='status'] {
+  visibility: visible;
+}
+
+h1,
+h2,
+h3 {
+  letter-spacing: -0.025em;
+}
+
+#main-content h1 {
+  font-size: clamp(1.5rem, 1.4rem + 0.5vw, 1.75rem);
+  font-weight: 450;
+  line-height: 1.25;
+}
+
+nav[aria-label='Primary navigation'] a {
+  font-weight: 350;
+}
+
+select:not([multiple]) {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m6 8 4 4 4-4' stroke='%23333333' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.875rem center;
+  background-size: 1rem 1rem;
+  padding-right: 2.75rem;
+}
+
+.dark select:not([multiple]) {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='20' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m6 8 4 4 4-4' stroke='%23d4d4d4' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+}
+
+@media (min-width: 1280px) {
+  html {
+    font-size: 93.75%;
+  }
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  @apply focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+@media (forced-colors: active) {
+  select:not([multiple]) {
+    appearance: auto;
+    background-image: none;
+    padding-right: 0.75rem;
+  }
+}

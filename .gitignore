@@ -1,0 +1,37 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+!.env.test
+playwright-report/
+test-results/
+tests/e2e/.tmp-*
+supabase/.branches/
+supabase/.temp/
+*.local
+__pycache__/
+*.py[cod]
+*.egg-info/
+.mypy_cache/
+.ruff_cache/
+
+# .NET build, test, and IDE output
+[Bb]in/
+[Oo]bj/
+[Tt]est[Rr]esults/
+.vs/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+*.received.*
+
+# Local ASP.NET configuration and signing certificates
+appsettings.*.local.json
+appsettings.Local.json
+*.pfx
+*.p12
+*.snk
+/storage/
