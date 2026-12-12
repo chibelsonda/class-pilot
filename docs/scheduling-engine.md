@@ -7,8 +7,10 @@
    generation. Readiness identifies missing or incompatible inputs. A successful check does not
    guarantee a complete timetable.
 2. Select **Generate draft** for a standard run from scratch. Administrators and schedulers can
-   queue and cancel jobs. Standard runs search for a complete feasible timetable for up to 30
-   seconds.
+   queue and cancel jobs. The button starts a standard run with a 30-second solver budget.
+   The generation panel shows the live wait or elapsed time, required meetings in the
+   timetable, solver time limit, and scope. The timer measures time since the request or first start.
+   The panel keeps the latest outcome visible after the run ends.
 3. When the job shows **Draft ready**, select **Open draft**. The server independently validates
    the result, saves a draft, and opens that version in the master timetable. A cancelled, timed
    out, infeasible, or incomplete result stays outside the timetable.
@@ -35,8 +37,11 @@ placement is missing or no longer valid, select a current baseline or run full g
   precedence wherever they overlap.
 - The worker solves a UUID-only snapshot. The server validates selected placements against the
   captured inputs and checks the term’s current input revision before saving. It checks freshness
-  again before draft edits, review submission, approval, and publication. A stale draft remains
-  readable and needs a new generation run before it can progress.
+  again before draft edits, review submission, approval, and publication. Drafts with changed
+  inputs or missing revision history remain readable. An editor can validate a draft with missing
+  history from Master Timetable. Validation checks every saved meeting against the current inputs
+  and refreshes bookings in the same transaction. Drafts that pass keep their existing placements
+  and become editable. The timetable links to a newer current draft when one is available.
 - PostgreSQL updates resource bookings from entry changes in the same transaction. The exclusion
   constraint checks the final state of a move or swap. Changing a schedule requires its current
   edit revision, and PostgreSQL protects published and archived entries from writes.

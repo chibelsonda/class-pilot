@@ -227,7 +227,7 @@ const saveMember = handleMemberSubmit(async (values) => {
     <div class="mt-8 space-y-8">
       <div>
         <div class="mb-3 flex items-center gap-2">
-          <ShieldCheck :size="18" class="text-brand-700" />
+          <ShieldCheck :size="18" class="text-brand-700 dark:text-brand-300" />
           <h2 class="text-lg font-bold text-slate-950 dark:text-white">School members</h2>
         </div>
         <div
@@ -298,7 +298,7 @@ const saveMember = handleMemberSubmit(async (values) => {
 
       <div>
         <div class="mb-3 flex items-center gap-2">
-          <Users :size="18" class="text-brand-700" />
+          <Users :size="18" class="text-brand-700 dark:text-brand-300" />
           <h2 class="text-lg font-bold text-slate-950 dark:text-white">Invitation history</h2>
         </div>
         <div
@@ -428,8 +428,8 @@ const saveMember = handleMemberSubmit(async (values) => {
           class="rounded-xl border p-4"
           :class="
             createdInvitation.delivery_status === 'sent'
-              ? 'border-emerald-200 bg-emerald-50 text-emerald-950'
-              : 'border-amber-200 bg-amber-50 text-amber-950'
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-100'
+              : 'border-amber-200 bg-amber-50 text-amber-950 dark:border-amber-900 dark:bg-amber-950/45 dark:text-amber-100'
           "
           role="status"
         >
@@ -445,12 +445,13 @@ const saveMember = handleMemberSubmit(async (values) => {
               {{ deliveryMessage(createdInvitation.delivery_error_code) }} Share this code through
               an approved channel:
             </p>
-            <code class="mt-3 block break-all rounded-lg bg-white px-3 py-2 text-sm">{{
-              createdInvitation.claim_code
-            }}</code>
+            <code
+              class="mt-3 block break-all rounded-lg bg-white px-3 py-2 text-sm dark:bg-slate-950"
+              >{{ createdInvitation.claim_code }}</code
+            >
             <button
               type="button"
-              class="mt-3 inline-flex items-center gap-2 text-sm font-bold text-amber-900"
+              class="mt-3 inline-flex items-center gap-2 text-sm font-bold text-amber-900 dark:text-amber-200"
               @click="copyClaimCode"
             >
               <Check v-if="copied" :size="16" /><Clipboard v-else :size="16" />{{

@@ -53,16 +53,20 @@ function jsonRequest(body: object): RequestInit {
   return { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
 
+export async function listGradeLevels(schoolUuid: string): Promise<GradeLevelApiRow[]> {
+  const response = await requestApi(
+    `/schools/${schoolUuid}/grade-levels`,
+    gradeLevelsResponseSchema,
+  );
+  return response.data;
+}
+
 export async function listConfigurations(
   kind: ConfigurationKind,
   context: BackendConfigurationContext,
 ): Promise<ConfigurationDto[]> {
   if (kind === 'grade-levels') {
-    const response = await requestApi(
-      `/schools/${context.schoolUuid}/grade-levels`,
-      gradeLevelsResponseSchema,
-    );
-    return response.data satisfies GradeLevelApiRow[];
+    return listGradeLevels(context.schoolUuid);
   }
   if (kind === 'curricula') {
     const response = await requestApi(

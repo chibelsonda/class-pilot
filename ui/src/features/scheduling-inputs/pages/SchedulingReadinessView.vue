@@ -40,13 +40,15 @@ const readinessWarnings = computed(
         class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
       >
         <p class="text-sm font-normal text-slate-500">Blocking errors</p>
-        <p class="mt-3 text-3xl font-bold text-red-700">{{ readinessErrors }}</p>
+        <p class="mt-3 text-3xl font-bold text-red-700 dark:text-red-300">{{ readinessErrors }}</p>
       </div>
       <div
         class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
       >
         <p class="text-sm font-normal text-slate-500">Warnings</p>
-        <p class="mt-3 text-3xl font-bold text-amber-700">{{ readinessWarnings }}</p>
+        <p class="mt-3 text-3xl font-bold text-amber-700 dark:text-amber-300">
+          {{ readinessWarnings }}
+        </p>
       </div>
       <div
         class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900"
@@ -85,7 +87,7 @@ const readinessWarnings = computed(
     </DataTable>
     <div
       v-else
-      class="mt-6 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900"
+      class="mt-6 flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-5 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/45 dark:text-emerald-100"
     >
       <CheckCircle2 :size="22" />
       <div>

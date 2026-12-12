@@ -13,9 +13,6 @@ public sealed class SchoolConfiguration : IEntityTypeConfiguration<School>
             table.HasCheckConstraint(
                 "ck_schools_school_type",
                 "school_type IN ('public_secondary', 'public_integrated', 'science_high_school', 'private', 'laboratory', 'other')");
-            table.HasCheckConstraint(
-                "ck_schools_supported_grade_levels",
-                "cardinality(supported_grade_levels) > 0 AND supported_grade_levels <@ ARRAY[7,8,9,10,11,12]::smallint[]");
         });
         builder.HasKey(school => school.Id);
         builder.Property(school => school.Id).UseIdentityAlwaysColumn().HasColumnName("id");
@@ -32,10 +29,6 @@ public sealed class SchoolConfiguration : IEntityTypeConfiguration<School>
         builder.Property(school => school.ContactPhone).HasColumnName("contact_phone").HasMaxLength(50);
         builder.Property(school => school.LogoPath).HasColumnName("logo_path").HasMaxLength(300);
         builder.Property(school => school.LogoAssetUuid).HasColumnName("logo_asset_uuid");
-        builder.Property(school => school.SupportedGradeLevels)
-            .HasColumnName("supported_grade_levels")
-            .HasColumnType("smallint[]")
-            .HasDefaultValueSql("ARRAY[7,8,9,10,11,12]::smallint[]");
         builder.Property(school => school.Timezone).HasColumnName("timezone").HasMaxLength(100).HasDefaultValue("Asia/Manila");
         builder.Property(school => school.Status).HasColumnName("status").HasMaxLength(30).HasDefaultValue("active");
         builder.Property(school => school.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");

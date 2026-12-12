@@ -138,7 +138,7 @@ export async function saveSection(input: {
   schoolYearUuid: string;
   code: string;
   name: string;
-  gradeLevel: number;
+  gradeLevelUuid: string;
   studentCount: number;
 }): Promise<z.infer<typeof backendSectionSchema>> {
   const method = input.resourceUuid ? 'PUT' : 'POST';
@@ -148,7 +148,7 @@ export async function saveSection(input: {
       school_year_uuid: input.schoolYearUuid,
       code: input.code,
       name: input.name,
-      grade_level: input.gradeLevel,
+      grade_level_uuid: input.gradeLevelUuid,
       student_count: input.studentCount,
     }),
     method,

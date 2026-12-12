@@ -344,12 +344,9 @@ const notificationButtonLabel = computed(() => {
             option.title
           }}</span>
           <span class="mt-1 block text-sm leading-6 text-slate-500">{{ option.description }}</span>
-          <span
-            v-if="option.error"
-            :id="`${option.id}-error`"
-            class="mt-1 block text-sm text-red-600"
-            >{{ option.error }}</span
-          >
+          <span v-if="option.error" :id="`${option.id}-error`" class="form-error">{{
+            option.error
+          }}</span>
         </span>
       </label>
       <div

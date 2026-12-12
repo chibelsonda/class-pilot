@@ -43,6 +43,7 @@ function mountPage(): VueWrapper {
     global: {
       plugins: [[VueQueryPlugin, { queryClient }]],
       stubs: {
+        RouterLink: true,
         FormDrawer: {
           props: ['open'],
           emits: ['close'],

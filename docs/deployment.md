@@ -66,6 +66,11 @@ repository migration set and the repository seed; it is not a replacement for th
 environment database. For a
 CI should run the fixture against a disposable PostgreSQL database and use synthetic identities only.
 
+The grade-level normalization migration backfills catalog records and section references before
+removing the old numeric grade columns. Stop the previous API build before applying it and start
+the matching API and UI builds afterward. The local dev script applies pending migrations before
+starting either process.
+
 The frontend variables include `VITE_AUTH_ENABLED` and `VITE_BACKEND_API_URL`,
 `VITE_BACKEND_SCHOOLS_ENABLED`, `VITE_BACKEND_DASHBOARD_ENABLED`, `VITE_BACKEND_RESOURCES_ENABLED`,
 `VITE_BACKEND_TEACHERS_ENABLED`, `VITE_BACKEND_PERIODS_ENABLED`, `VITE_BACKEND_READINESS_ENABLED`,

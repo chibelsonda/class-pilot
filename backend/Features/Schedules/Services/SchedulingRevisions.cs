@@ -31,7 +31,9 @@ public sealed class SchedulingRevisions(AppDbContext dbContext)
     internal static void RequireCurrent(AcademicTerm term, long? inputRevision)
     {
         if (inputRevision != term.SchedulingInputRevision)
-            throw new AppException("Scheduling inputs changed or the draft predates revision tracking. Generate a new draft.",
+            throw new AppException(inputRevision is null
+                    ? "This schedule predates input tracking. Generate a current draft."
+                    : "Scheduling inputs changed. Generate a current draft.",
                 HttpStatusCode.Conflict);
     }
 }

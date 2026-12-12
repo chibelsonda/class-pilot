@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 import { uuidSchema } from '@/shared/schemas/identifiers';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
@@ -36,6 +36,7 @@ import { scheduleConflictMetadata } from '@/shared/lib/scheduleOperationError';
 import { toTypedSchema } from '@/shared/lib/zodVeeValidate';
 import { formatMinuteOfDay } from '@/shared/utils/time';
 import ScheduleDensityToggle from '../components/ScheduleDensityToggle.vue';
+import ScheduleInputNotice from '../components/ScheduleInputNotice.vue';
 import TimetableTimelineGrid from '../components/TimetableTimelineGrid.vue';
 import { useScheduleDensity } from '../composables/useScheduleDensity';
 import { reportOptionsSchema, type ReportOptionsValues } from '../schemas/reporting';
@@ -63,6 +64,7 @@ import {
   transitionScheduleVersion,
   updateScheduleEntry,
 } from '../services/workflowService';
+import { validateScheduleDraft } from '../services/workflowApi';
 import {
   buildScheduleCsv,
   buildScheduleExcelXml,
@@ -81,6 +83,7 @@ const toast = useToast();
 const route = useRoute();
 const router = useRouter();
 const selectedVersionUuid = ref('');
+const versionHeading = ref<HTMLElement | null>(null);
 const selectedSubjectUuid = ref('');
 const editingEntry = ref<DisplayEntry | null>(null);
 const swappingEntry = ref<DisplayEntry | null>(null);
@@ -104,15 +107,13 @@ const hasHostedContext = computed(() =>
 const catalogDataConfigured = isBackendResourcesEnabled;
 const roles = computed(() => context.activeSchool?.role_codes ?? []);
 const isAdministrator = computed(() => roles.value.includes('school_administrator'));
-const canEdit = computed(() =>
-  Boolean(
-    selectedVersion.value &&
-    !selectedVersion.value.inputs_stale &&
-    (selectedVersion.value.status === 'draft' ||
-      selectedVersion.value.status === 'changes_requested') &&
+const canManageDraft = computed(
+  () =>
+    (selectedVersion.value?.status === 'draft' ||
+      selectedVersion.value?.status === 'changes_requested') &&
     (isAdministrator.value || roles.value.includes('school_scheduler')),
-  ),
 );
+const canEdit = computed(() => canManageDraft.value && !selectedVersion.value?.inputs_stale);
 const canApprove = computed(() => isAdministrator.value || roles.value.includes('principal'));
 const days = [
   { value: 1, label: 'Monday' },
@@ -622,6 +623,60 @@ const transitionMutation = useMutation({
   },
 });
 
+const validateDraftMutation = useMutation({
+  mutationFn: (input: Parameters<typeof validateScheduleDraft>[0] & { termUuid: string }) =>
+    validateScheduleDraft(input),
+  onSuccess: async (result, input) => {
+    toast.success('Draft validated. The saved meetings are ready for editing and review.');
+    await Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: ['schedule-versions', input.schoolUuid, input.termUuid],
+      }),
+      queryClient.invalidateQueries({
+        queryKey: ['schedule-view-versions', input.schoolUuid, input.termUuid],
+      }),
+    ]);
+    if (
+      schoolUuid.value === input.schoolUuid &&
+      selectedVersionUuid.value === result.version_uuid
+    ) {
+      await nextTick();
+      versionHeading.value?.focus();
+    }
+  },
+  onError: (error, input) => {
+    if (
+      schoolUuid.value === input.schoolUuid &&
+      selectedVersionUuid.value === input.scheduleVersionUuid
+    ) {
+      workflowError.value = error.message;
+    }
+    return queryClient.invalidateQueries({
+      queryKey: ['schedule-versions', input.schoolUuid, input.termUuid],
+    });
+  },
+});
+
+function validateDraft(): void {
+  const version = selectedVersion.value;
+  if (
+    !schoolUuid.value ||
+    !termUuid.value ||
+    !canManageDraft.value ||
+    !version?.inputs_unverified ||
+    validateDraftMutation.isPending.value
+  )
+    return;
+
+  workflowError.value = null;
+  validateDraftMutation.mutate({
+    schoolUuid: schoolUuid.value,
+    termUuid: termUuid.value,
+    scheduleVersionUuid: version.version_uuid,
+    expectedRevision: version.revision,
+  });
+}
+
 const restoreMutation = useMutation({
   mutationFn: async (direction: 'undo' | 'redo') => {
     if (!schoolUuid.value || !selectedVersion.value) throw new Error('Select a schedule version.');
@@ -784,7 +839,11 @@ async function publishSchedule(): Promise<void> {
     >
       <div>
         <div class="flex flex-wrap items-center gap-2">
-          <h2 class="text-base font-bold text-slate-950 dark:text-white">
+          <h2
+            ref="versionHeading"
+            tabindex="-1"
+            class="text-base font-bold text-slate-950 dark:text-white"
+          >
             Version {{ selectedVersion.version_number }}
           </h2>
           <StatusBadge
@@ -809,6 +868,13 @@ async function publishSchedule(): Promise<void> {
             · Published schedules are immutable.</span
           >
         </p>
+        <ScheduleInputNotice
+          :version="selectedVersion"
+          :versions="versionsQuery.data.value ?? []"
+          :can-validate="canManageDraft"
+          :validating="validateDraftMutation.isPending.value"
+          @validate="validateDraft"
+        />
       </div>
       <div class="flex flex-wrap gap-2">
         <BaseButton variant="secondary" @click="openReports">
@@ -858,20 +924,9 @@ async function publishSchedule(): Promise<void> {
       </div>
     </div>
 
-    <p
-      v-if="selectedVersion?.inputs_stale"
-      role="status"
-      class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"
-    >
-      Scheduling inputs have changed since this draft was generated.
-      <RouterLink :to="{ name: 'scheduler' }" class="underline"
-        >Generate a current draft</RouterLink
-      >
-    </p>
-
     <div
       v-if="entriesQuery.isLoading.value"
-      class="mt-8 rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500"
+      class="mt-8 rounded-xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 dark:border-slate-800 dark:bg-slate-900"
       role="status"
     >
       Loading {{ displaySource }}…
@@ -1029,11 +1084,7 @@ async function publishSchedule(): Promise<void> {
               · {{ slot.label }}
             </option>
           </select>
-          <p
-            v-if="editErrors.time_slot_uuid"
-            id="edit-time-slot-error"
-            class="mt-1.5 text-sm text-red-600"
-          >
+          <p v-if="editErrors.time_slot_uuid" id="edit-time-slot-error" class="form-error mt-1.5">
             {{ editErrors.time_slot_uuid }}
           </p>
         </div>
@@ -1060,7 +1111,7 @@ async function publishSchedule(): Promise<void> {
               {{ room.code }} · {{ room.name }} · {{ room.capacity }} seats
             </option>
           </select>
-          <p v-if="editErrors.room_uuid" id="edit-room-error" class="mt-1.5 text-sm text-red-600">
+          <p v-if="editErrors.room_uuid" id="edit-room-error" class="form-error mt-1.5">
             {{ editErrors.room_uuid }}
           </p>
         </div>
@@ -1128,14 +1179,16 @@ async function publishSchedule(): Promise<void> {
               :key="entry.entry_uuid"
               :value="entry.entry_uuid"
             >
-              {{ dayLabel(entry.day_of_week) }} · {{ formatMinuteOfDay(entry.starts_at_minute) }} ·
-              {{ entry.subject_name }} · {{ entry.target_name }}
+              {{ dayLabel(entry.day_of_week) }} · {{ formatMinuteOfDay(entry.starts_at_minute) }}–{{
+                formatMinuteOfDay(entry.ends_at_minute)
+              }}
+              · {{ entry.subject_name }} · {{ entry.target_name }}
             </option>
           </select>
           <p
             v-if="swapErrors.second_entry_uuid"
             id="swap-second-entry-error"
-            class="mt-1.5 text-sm text-red-600"
+            class="form-error mt-1.5"
           >
             {{ swapErrors.second_entry_uuid }}
           </p>
@@ -1188,11 +1241,7 @@ async function publishSchedule(): Promise<void> {
           :class="reviewErrors.comment ? 'border-red-500 ring-1 ring-red-500' : 'border-slate-300'"
           class="mt-2 w-full rounded-lg border bg-white px-3 py-2.5 text-sm text-slate-900 outline-none focus:border-brand-600 dark:bg-slate-900 dark:text-white"
         />
-        <p
-          v-if="reviewErrors.comment"
-          id="review-comment-error"
-          class="mt-1.5 text-sm text-red-600"
-        >
+        <p v-if="reviewErrors.comment" id="review-comment-error" class="form-error mt-1.5">
           {{ reviewErrors.comment }}
         </p>
         <div
@@ -1307,7 +1356,7 @@ async function publishSchedule(): Promise<void> {
             <p
               v-if="reportErrors.comparison_version_uuid"
               id="comparison-version-error"
-              class="mt-1.5 text-sm text-red-600"
+              class="form-error mt-1.5"
             >
               {{ reportErrors.comparison_version_uuid }}
             </p>
@@ -1331,15 +1380,21 @@ async function publishSchedule(): Promise<void> {
             <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
               <div class="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
                 <p class="text-xs font-normal uppercase tracking-wide text-slate-500">Changed</p>
-                <p class="mt-1 text-xl font-extrabold text-amber-700">{{ comparison.changed }}</p>
+                <p class="mt-1 text-xl font-extrabold text-amber-700 dark:text-amber-300">
+                  {{ comparison.changed }}
+                </p>
               </div>
               <div class="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
                 <p class="text-xs font-normal uppercase tracking-wide text-slate-500">Added</p>
-                <p class="mt-1 text-xl font-extrabold text-emerald-700">{{ comparison.added }}</p>
+                <p class="mt-1 text-xl font-extrabold text-emerald-700 dark:text-emerald-300">
+                  {{ comparison.added }}
+                </p>
               </div>
               <div class="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
                 <p class="text-xs font-normal uppercase tracking-wide text-slate-500">Removed</p>
-                <p class="mt-1 text-xl font-extrabold text-red-700">{{ comparison.removed }}</p>
+                <p class="mt-1 text-xl font-extrabold text-red-700 dark:text-red-300">
+                  {{ comparison.removed }}
+                </p>
               </div>
               <div class="rounded-lg border border-slate-200 p-3 dark:border-slate-800">
                 <p class="text-xs font-normal uppercase tracking-wide text-slate-500">Unchanged</p>

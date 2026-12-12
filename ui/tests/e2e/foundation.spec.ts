@@ -33,6 +33,67 @@ test('generates and displays the synthetic schedule', async ({ page }) => {
       ).toHaveCount(1);
     }
   }
+
+  const grid = page.getByRole('grid', { name: /Weekly master timetable/ });
+  const dayHeading = grid.getByRole('columnheader', { name: 'Monday' });
+  const timeAxis = grid.getByRole('rowheader', { name: 'Time scale' });
+  const timeLabel = timeAxis.locator('span').first();
+  const guide = grid.locator('.timetable-timeline-guides > span').first();
+  const card = grid.getByRole('article').first();
+  const lightCardFill = await card.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+  await page.getByRole('button', { name: 'Use dark theme' }).click();
+  await expect(dayHeading).toHaveCSS('background-color', 'rgb(32, 32, 32)');
+  await expect(dayHeading).toHaveCSS('color', 'rgb(250, 250, 250)');
+  await expect(timeAxis).toHaveCSS('background-color', 'rgb(32, 32, 32)');
+  await expect(timeLabel).toHaveCSS('color', 'rgb(212, 212, 212)');
+  await expect(guide).toHaveCSS('border-top-color', 'rgb(48, 48, 48)');
+  await expect(card).not.toHaveCSS('background-color', lightCardFill);
+  await expect(page.locator('html')).toHaveCSS('background-color', 'rgb(13, 13, 13)');
+
+  const minimumCardContrast = await grid.getByRole('article').evaluateAll((cards) => {
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const drawing = canvas.getContext('2d', { willReadFrequently: true });
+    if (!drawing) throw new Error('Could not measure schedule card colors.');
+
+    const luminance = (color: string): number => {
+      drawing.fillStyle = color;
+      drawing.fillRect(0, 0, 1, 1);
+      const channels = drawing.getImageData(0, 0, 1, 1).data;
+      return [0.2126, 0.7152, 0.0722].reduce((sum, weight, index) => {
+        const srgb = (channels[index] ?? 0) / 255;
+        return sum + weight * (srgb <= 0.04045 ? srgb / 12.92 : ((srgb + 0.055) / 1.055) ** 2.4);
+      }, 0);
+    };
+
+    return Math.min(
+      ...cards.map((entry) => {
+        const details = entry.querySelector('[data-test="schedule-entry-teacher-details"]');
+        if (!details) throw new Error('Expected schedule entry details.');
+        const foreground = luminance(getComputedStyle(details).color);
+        const background = luminance(getComputedStyle(entry).backgroundColor);
+        return (
+          (Math.max(foreground, background) + 0.05) / (Math.min(foreground, background) + 0.05)
+        );
+      }),
+    );
+  });
+  expect(minimumCardContrast).toBeGreaterThanOrEqual(4.5);
+
+  const detailsTrigger = card.getByRole('button', { name: /View details for/ });
+  await detailsTrigger.focus();
+  await page.keyboard.press('Enter');
+  const details = page.getByRole('dialog', { name: /schedule details/ });
+  await expect(details).toBeFocused();
+  await expect(details).toHaveCSS('background-color', 'rgb(23, 23, 23)');
+  await page.keyboard.press('Escape');
+  await expect(details).toBeHidden();
+  await expect(detailsTrigger).toBeFocused();
+
+  await page.getByRole('button', { name: 'Use light theme' }).click();
+  await expect(dayHeading).toHaveCSS('background-color', 'rgb(248, 250, 252)');
+  await expect(card).toHaveCSS('background-color', lightCardFill);
 });
 
 test('keeps critical keyboard, drawer, and validation semantics connected', async ({ page }) => {
@@ -259,4 +320,15 @@ test('keeps application typography and layout responsive', async ({ page }) => {
   expect(darkTheme.panelColor).toBe('rgb(23, 23, 23)');
   expect(darkTheme.sidebarBorderColor).toBe('rgba(255, 255, 255, 0.05)');
   expect(darkTheme.sidebarColor).toBe('rgb(18, 18, 18)');
+});
+
+test('applies the saved dark theme to pages outside the dashboard shell', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('classpilot-theme', 'dark'));
+  await page.goto('/forgot-password');
+  await expect(page.getByRole('heading', { name: 'Forgot your password?' })).toBeVisible();
+  await expect(page.locator('html')).toHaveCSS('color-scheme', 'dark');
+  await expect(page.getByRole('textbox', { name: 'Email address' })).toHaveCSS(
+    'background-color',
+    'rgb(10, 10, 10)',
+  );
 });

@@ -22,12 +22,6 @@ public sealed class SaveSchoolProfileRequestValidator : AbstractValidator<SaveSc
             .When(request => !string.IsNullOrWhiteSpace(request.ContactEmail))
             .WithMessage("Contact email is invalid.");
         RuleFor(request => request.ContactPhone).MaximumLength(50);
-        RuleFor(request => request.SupportedGradeLevels)
-            .NotEmpty()
-            .Must(levels => levels.Distinct().Count() == levels.Length)
-            .WithMessage("Supported grade levels must be unique.");
-        RuleForEach(request => request.SupportedGradeLevels)
-            .InclusiveBetween((short)7, (short)12);
         RuleFor(request => request.Timezone).Equal("Asia/Manila");
     }
 }

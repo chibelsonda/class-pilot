@@ -16,12 +16,19 @@ export const resourceFormSchema = z
       .string()
       .regex(/^#[0-9A-Fa-f]{6}$/, 'Choose a valid color')
       .default(DEFAULT_SUBJECT_COLOR),
-    grade_level: z.coerce.number().int().min(7).max(12).default(7),
+    grade_level_uuid: nullableUuidSchema.default(null),
     student_count: z.coerce.number().int().min(0).max(500).default(0),
     room_type: z.string().trim().max(100).default(''),
     capacity: z.coerce.number().int().min(1).max(1000).default(40),
   })
   .superRefine((value, context) => {
+    if (value.kind === 'sections' && !value.grade_level_uuid) {
+      context.addIssue({
+        code: 'custom',
+        path: ['grade_level_uuid'],
+        message: 'Select a grade level',
+      });
+    }
     if (value.kind === 'rooms' && value.name.length < 2) {
       context.addIssue({ code: 'custom', path: ['name'], message: 'Use at least two characters' });
     }

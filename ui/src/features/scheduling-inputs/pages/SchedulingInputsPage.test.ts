@@ -268,6 +268,7 @@ describe('SchedulingInputsPage teaching assignments', () => {
           code: '7-A',
           name: 'Grade 7 - A',
           grade_level: 7,
+          grade_level_uuid: '50000000-0000-4000-8000-000000000001',
           student_count: 30,
           is_active: true,
         },

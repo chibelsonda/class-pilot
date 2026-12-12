@@ -226,7 +226,7 @@ async function signOut(): Promise<void> {
     <a
       href="#main-content"
       :inert="mobileNavigationModal"
-      class="sr-only z-50 rounded-md bg-white p-3 focus:not-sr-only focus:fixed focus:left-3 focus:top-3"
+      class="sr-only z-50 rounded-md bg-white p-3 focus:not-sr-only focus:fixed focus:left-3 focus:top-3 dark:bg-slate-900"
     >
       Skip to content
     </a>

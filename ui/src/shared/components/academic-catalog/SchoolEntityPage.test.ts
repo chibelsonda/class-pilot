@@ -7,7 +7,11 @@ import { useContextStore } from '@/features/settings/stores/context';
 const mocks = vi.hoisted(() => ({
   listResources: vi.fn(),
   listAllSubjectColors: vi.fn(),
+  listGradeLevels: vi.fn(),
   saveResource: vi.fn(),
+}));
+vi.mock('@/features/academic-config/services/configurationApi', () => ({
+  listGradeLevels: mocks.listGradeLevels,
 }));
 
 vi.mock('@/shared/composables/useToast', () => ({
@@ -30,7 +34,7 @@ import SchoolEntityPage from './SchoolEntityPage.vue';
 
 const mounted: Array<{ wrapper: VueWrapper; queryClient: QueryClient }> = [];
 
-function mountPage(kind: 'subjects' | 'rooms'): VueWrapper {
+function mountPage(kind: 'subjects' | 'rooms' | 'sections'): VueWrapper {
   const pinia = createPinia();
   const context = useContextStore(pinia);
   context.schools = [
@@ -78,6 +82,7 @@ beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset();
   mocks.listResources.mockResolvedValue({ items: [], total: 0 });
   mocks.listAllSubjectColors.mockResolvedValue([]);
+  mocks.listGradeLevels.mockResolvedValue([]);
 });
 
 afterEach(() => {
@@ -141,6 +146,34 @@ describe('school entity page business codes', () => {
     expect(link?.getAttribute('aria-label')).toBe('View schedule for Room 1');
     expect(link?.textContent).toContain('View schedule');
     expect(link?.querySelector('svg')).not.toBeNull();
+  });
+
+  it('offers active catalog grades and submits the selected UUID for a section', async () => {
+    const gradeUuid = '50000000-0000-4000-8000-000000000008';
+    mocks.listGradeLevels.mockResolvedValue([
+      { uuid: gradeUuid, label: 'Eighth Grade', is_active: true },
+      { uuid: '50000000-0000-4000-8000-000000000009', label: 'Old Grade', is_active: false },
+    ]);
+    mocks.saveResource.mockResolvedValue({});
+    const wrapper = mountPage('sections');
+    await flushPromises();
+
+    await wrapper.get('button').trigger('click');
+    await flushPromises();
+    const grade = wrapper.get('#section-grade-level');
+    expect(grade.text()).toContain('Eighth Grade');
+    expect(grade.text()).not.toContain('Old Grade');
+    await wrapper.get('#resource-name').setValue('Acacia');
+    await grade.setValue(gradeUuid);
+    await wrapper.get('form').trigger('submit');
+    await vi.waitFor(() =>
+      expect(mocks.saveResource).toHaveBeenCalledWith(
+        '10000000-0000-4000-8000-000000000001',
+        '10000000-0000-4000-8000-000000000003',
+        null,
+        expect.objectContaining({ grade_level_uuid: gradeUuid }),
+      ),
+    );
   });
 
   it('marks the color field invalid when a concurrent subject save claims its suggestion', async () => {

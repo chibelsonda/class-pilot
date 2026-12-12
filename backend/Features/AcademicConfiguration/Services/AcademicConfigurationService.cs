@@ -30,16 +30,22 @@ public sealed class AcademicConfigurationService(AppDbContext dbContext, TenantD
     {
         var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         ValidateGradeStage(request);
-        var grade = request.GradeLevelUuid.HasValue
-            ? await dbContext.GradeLevels.SingleOrDefaultAsync(item => item.SchoolId == schoolId
-                && item.Uuid == request.GradeLevelUuid.Value && item.ArchivedAt == null, cancellationToken)
-            : null;
+        var grade = await dbContext.GradeLevels.SingleOrDefaultAsync(item => item.SchoolId == schoolId
+            && (request.GradeLevelUuid.HasValue
+                ? item.Uuid == request.GradeLevelUuid.Value && item.ArchivedAt == null
+                : item.GradeNumber == request.GradeNumber), cancellationToken);
         if (request.GradeLevelUuid.HasValue && grade is null)
             throw new AppException("Grade level was not found in this school.", HttpStatusCode.NotFound);
-        grade ??= new GradeLevel { SchoolId = schoolId };
-        grade.GradeNumber = request.GradeNumber;
+        if (grade is not null && grade.GradeNumber != request.GradeNumber)
+            throw new AppException("The grade number cannot be changed.");
+        if (!request.GradeLevelUuid.HasValue && grade is { IsActive: true, ArchivedAt: null })
+            throw new AppException("This grade level already exists. Edit its display label from the grade list.",
+                HttpStatusCode.Conflict);
+        grade ??= new GradeLevel { SchoolId = schoolId, GradeNumber = request.GradeNumber };
         grade.Label = request.Label.Trim();
         grade.Stage = request.Stage;
+        grade.IsActive = true;
+        grade.ArchivedAt = null;
         grade.UpdatedAt = DateTime.UtcNow;
         if (grade.Id == 0) dbContext.GradeLevels.Add(grade);
         await dbContext.SaveChangesAsync(cancellationToken);
@@ -267,7 +273,7 @@ public sealed class AcademicConfigurationService(AppDbContext dbContext, TenantD
                 equals new { section.SchoolId, section.SchoolYearId, SectionId = section.Id }
             where membership.SchoolId == schoolId && groupIds.Contains(membership.LearningGroupId)
                 && section.IsActive
-            orderby section.GradeLevel, section.Name
+            orderby section.GradeLevel.GradeNumber, section.Name
             select new { membership.LearningGroupId, Section = section })
             .ToListAsync(cancellationToken);
 
@@ -437,7 +443,7 @@ public sealed class AcademicConfigurationService(AppDbContext dbContext, TenantD
 
     private static void ValidateGradeStage(SaveGradeLevelRequest request)
     {
-        var expectedStage = request.GradeNumber <= 10 ? "junior_high" : "senior_high";
+        var expectedStage = GradeLevel.StageFor(request.GradeNumber);
         if (!string.Equals(request.Stage, expectedStage, StringComparison.Ordinal))
             throw new AppException("The grade level stage does not match the grade number.");
     }

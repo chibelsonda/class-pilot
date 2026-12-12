@@ -41,7 +41,7 @@ public sealed class SchedulingInputsService(AppDbContext dbContext, TenantDbAcce
                 && assignment.AcademicTermId == term.Id
                 && shiftIds.Contains(assignment.ShiftId)
                 && section.IsActive
-            orderby section.GradeLevel, section.Name
+            orderby section.GradeLevel.GradeNumber, section.Name
             select new { assignment.ShiftId, Section = section })
             .ToListAsync(cancellationToken);
 

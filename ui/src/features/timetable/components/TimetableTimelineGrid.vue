@@ -9,7 +9,6 @@ import {
   buildTimetableTimelineLabels,
   buildTimetableTimelineLayouts,
   buildTimetableTimelineSlots,
-  TIMELINE_PIXELS_PER_MINUTE,
   TIMELINE_VISUAL_INTERVAL_MINUTES,
   type TimetableTimelineLayout,
   type TimetableTimelineSlotPosition,
@@ -118,24 +117,10 @@ const layoutsByDay = computed(
       props.days.map((day) => [day.value, buildTimetableTimelineLayouts(props.entries, day.value)]),
     ),
 );
-/**
- * The timeline scale is intentionally compact, but a card still needs enough
- * room for its top-aligned avatar, subject/section and teacher/room line. Keep
- * a minimum card height so those details are never clipped when a 45-minute
- * (or shorter) interval is rendered.
- */
-function cardHeightForDuration(durationMinutes: number): number {
-  const minimumHeight = props.compact ? 128 : 144;
-  return Math.max(minimumHeight, durationMinutes * TIMELINE_PIXELS_PER_MINUTE - 8);
-}
-
 const timelineSlots = computed<TimetableTimelineSlotPosition[]>(() =>
   buildTimetableTimelineSlots(
     bounds.value,
-    [...layoutsByDay.value.values()].flat().map((layout) => ({
-      topMinutes: layout.topMinutes,
-      durationMinutes: layout.durationMinutes,
-    })),
+    [...layoutsByDay.value.values()].flatMap((layouts) => layouts.map(({ entry }) => entry)),
     props.compact ? 128 : 144,
   ),
 );
@@ -190,11 +175,13 @@ function guideStyle(slot: TimetableTimelineSlotPosition): Record<string, string>
 }
 
 function entryStyle(layout: TimetableTimelineLayout<ScheduleEntryDisplay>): Record<string, string> {
-  const cardHeight = cardHeightForDuration(layout.durationMinutes);
+  // Meetings on other days can expand the time bands, so use the shared scale for both edges.
+  const top = timelineOffsetForMinute(layout.entry.starts_at_minute);
+  const bottom = timelineOffsetForMinute(layout.entry.ends_at_minute);
   const laneWidth = 100 / Math.max(1, layout.laneCount);
   return {
-    top: `${timelineOffsetForMinute(layout.topMinutes)}px`,
-    height: `${cardHeight}px`,
+    top: `${top}px`,
+    height: `${Math.max(0, bottom - top)}px`,
     left: `calc(${layout.lane * laneWidth}% + 4px)`,
     width: `calc(${laneWidth}% - 8px)`,
   };
@@ -289,9 +276,19 @@ function isBlocking(entryUuid: string): boolean {
 .timetable-timeline-grid {
   --timeline-border: #dce2ea;
   --timeline-axis-surface: #f8fafc;
+  --timeline-heading: #172033;
+  --timeline-axis-text: #334155;
+  --timeline-guide: #edf0f4;
   width: 100%;
   min-width: var(--timeline-min-width);
-  color: #172033;
+}
+
+.dark .timetable-timeline-grid {
+  --timeline-border: #404040;
+  --timeline-axis-surface: #202020;
+  --timeline-heading: #fafafa;
+  --timeline-axis-text: #d4d4d4;
+  --timeline-guide: #303030;
 }
 
 .timetable-timeline-header,
@@ -309,7 +306,7 @@ function isBlocking(entryUuid: string): boolean {
 .timetable-timeline-time-header,
 .timetable-timeline-day-header {
   border-bottom: 1px solid var(--timeline-border);
-  background: #f8fafc;
+  background: var(--timeline-axis-surface);
   padding: 0.75rem;
   font-size: 0.75rem;
   font-weight: 700;
@@ -323,13 +320,13 @@ function isBlocking(entryUuid: string): boolean {
   z-index: 40;
   border-right: 1px solid var(--timeline-border);
   text-align: center;
-  color: #475569;
+  color: var(--timeline-axis-text);
 }
 
 .timetable-timeline-day-header {
   border-right: 1px solid var(--timeline-border);
   text-align: center;
-  color: #172033;
+  color: var(--timeline-heading);
 }
 
 .timetable-timeline-body {
@@ -350,7 +347,7 @@ function isBlocking(entryUuid: string): boolean {
   right: 0;
   left: 0;
   transform: translateY(-50%);
-  color: #334155;
+  color: var(--timeline-axis-text);
   font-size: 0.6875rem;
   font-weight: 700;
   text-align: center;
@@ -390,40 +387,12 @@ function isBlocking(entryUuid: string): boolean {
   position: absolute;
   left: 0;
   right: 0;
-  border-top: 1px solid #edf0f4;
+  border-top: 1px solid var(--timeline-guide);
 }
 
 .timetable-timeline-entry {
   position: absolute !important;
   z-index: 1;
   overflow: hidden;
-}
-
-:global(.dark) .timetable-timeline-grid {
-  --timeline-border: #273449;
-  --timeline-axis-surface: #111827;
-  color: #f8fafc;
-}
-
-:global(.dark) .timetable-timeline-time-header,
-:global(.dark) .timetable-timeline-day-header {
-  background: #111827;
-}
-
-:global(.dark) .timetable-timeline-time-header,
-:global(.dark) .timetable-timeline-label {
-  color: #cbd5e1;
-}
-
-:global(.dark) .timetable-timeline-day-header {
-  color: #f8fafc;
-}
-
-:global(.dark) .timetable-timeline-guides {
-  color: #1e293b;
-}
-
-:global(.dark) .timetable-timeline-guides > span {
-  border-top-color: #1e293b;
 }
 </style>

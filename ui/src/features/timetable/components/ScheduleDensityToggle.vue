@@ -21,7 +21,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: ScheduleDensity] }>();
           : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
       "
       :aria-pressed="modelValue === 'compact'"
-      aria-label="Compact view, uniform card size"
+      aria-label="Compact view"
       @click="emit('update:modelValue', 'compact')"
     >
       <LayoutGrid :size="14" aria-hidden="true" />
@@ -36,7 +36,7 @@ const emit = defineEmits<{ 'update:modelValue': [value: ScheduleDensity] }>();
           : 'text-slate-600 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
       "
       :aria-pressed="modelValue === 'comfortable'"
-      aria-label="Comfortable view, one schedule per line"
+      aria-label="Comfortable view"
       @click="emit('update:modelValue', 'comfortable')"
     >
       <Rows3 :size="14" aria-hidden="true" />

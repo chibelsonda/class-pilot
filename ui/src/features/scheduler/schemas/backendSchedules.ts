@@ -20,6 +20,7 @@ export const backendScheduleVersionSchema = z.object({
   // schedule has not been published yet), so accept both representations.
   published_at: z.string().nullable().default(null),
   inputs_stale: z.boolean().optional(),
+  inputs_unverified: z.boolean().optional(),
 });
 
 export const savedBrowserScheduleSchema = z.object({

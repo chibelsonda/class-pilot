@@ -58,9 +58,9 @@ describe('timetable timeline geometry', () => {
   });
 
   it('creates readable labels and includes a non-aligned end boundary', () => {
-    const bounds = { startsAtMinute: 450, endsAtMinute: 525 };
+    const bounds = { startsAtMinute: 450, endsAtMinute: 526 };
     expect(buildTimetableTimelineLabels(bounds).map((label) => label.minute)).toEqual([
-      450, 465, 480, 495, 510, 525,
+      450, 465, 480, 495, 510, 525, 526,
     ]);
   });
 
@@ -120,14 +120,22 @@ describe('timetable timeline geometry', () => {
   it('distributes stacked card height across the interval it occupies', () => {
     const slots = buildTimetableTimelineSlots(
       { startsAtMinute: 450, endsAtMinute: 495 },
-      Array.from({ length: 5 }, () => ({
-        topMinutes: 450,
-        durationMinutes: 45,
-      })),
+      Array.from({ length: 5 }, () => entries[0]),
       64,
     );
 
     expect(slots).toHaveLength(3);
     expect(slots.reduce((height, slot) => height + slot.height, 0)).toBeCloseTo(99);
+  });
+
+  it('reserves enough pixels per minute when meetings occupy only part of a slot', () => {
+    const slots = buildTimetableTimelineSlots(
+      { startsAtMinute: 840, endsAtMinute: 910 },
+      [{ ...entries[0], starts_at_minute: 845, ends_at_minute: 890 }],
+      144,
+    );
+
+    expect(slots.slice(0, 4).map(({ height }) => height)).toEqual([48, 48, 48, 48]);
+    expect(slots.at(-1)?.height).toBeCloseTo(22);
   });
 });

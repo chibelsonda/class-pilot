@@ -30,16 +30,24 @@ public sealed class SectionsService(AppDbContext dbContext, TenantDbAccess tenan
             throw new AppException("Section was not found in this school.", System.Net.HttpStatusCode.NotFound);
         }
 
+        var grade = await dbContext.GradeLevels.AsNoTracking().SingleOrDefaultAsync(item =>
+            item.SchoolId == schoolId && item.Uuid == request.GradeLevelUuid, cancellationToken)
+            ?? throw new AppException("Select a grade level from this school.");
+        var keepsExistingGrade = section is not null
+            && section.GradeLevelId == grade.Id && section.SchoolYearId == schoolYear.Id;
+        if (!keepsExistingGrade && (!grade.IsActive || grade.ArchivedAt.HasValue))
+            throw new AppException("Select an active grade level for this section.");
+
         section ??= new Section { SchoolId = schoolId };
         section.SchoolYearId = schoolYear.Id;
         section.Code = request.Code.Trim().ToUpperInvariant();
         section.Name = request.Name.Trim();
-        section.GradeLevel = request.GradeLevel;
+        section.GradeLevelId = grade.Id;
         section.StudentCount = request.StudentCount;
         if (section.Id == 0) dbContext.Sections.Add(section);
         await dbContext.SaveChangesAsync(cancellationToken);
         return new SectionResponse(section.Uuid, schoolUuid, request.SchoolYearUuid, section.Code,
-            section.Name, section.GradeLevel, section.StudentCount, section.IsActive);
+            section.Name, grade.Uuid, grade.GradeNumber, section.StudentCount, section.IsActive);
     }
 
     public async Task ArchiveAsync(AuthenticatedUser user, Guid schoolUuid, Guid sectionUuid, CancellationToken cancellationToken)
@@ -70,8 +78,9 @@ public sealed class SectionsService(AppDbContext dbContext, TenantDbAccess tenan
             query = query.Where(item => EF.Functions.ILike(item.Code, $"%{term}%")
                 || EF.Functions.ILike(item.Name, $"%{term}%"));
         }
-        return await tenant.PageAsync(query.OrderBy(item => item.GradeLevel).ThenBy(item => item.Name).ThenBy(item => item.Uuid)
+        return await tenant.PageAsync(query.OrderBy(item => item.GradeLevel.GradeNumber).ThenBy(item => item.Name).ThenBy(item => item.Uuid)
             .Select(item => new SectionResponse(item.Uuid, schoolUuid, schoolYearUuid, item.Code,
-                item.Name, item.GradeLevel, item.StudentCount, item.IsActive)), page, pageSize, cancellationToken);
+                item.Name, item.GradeLevel.Uuid, item.GradeLevel.GradeNumber, item.StudentCount, item.IsActive)),
+            page, pageSize, cancellationToken);
     }
 }

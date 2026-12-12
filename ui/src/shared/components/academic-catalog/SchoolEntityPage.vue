@@ -13,6 +13,7 @@ import TableActionMenuItem from '@/shared/components/ui/TableActionMenuItem.vue'
 import { useDebouncedSearch } from '@/shared/composables/useDebouncedSearch';
 import { useToast } from '@/shared/composables/useToast';
 import { useConfirmationDialog } from '@/shared/composables/useConfirmationDialog';
+import { listGradeLevels } from '@/features/academic-config/services/configurationApi';
 import { useContextStore } from '@/features/settings/stores/context';
 import { suggestBusinessCode } from '@/shared/lib/businessCode';
 import { toTypedSchema } from '@/shared/lib/zodVeeValidate';
@@ -156,6 +157,32 @@ const subjectColorsQuery = useQuery({
   enabled: computed(() => Boolean(schoolUuid.value && props.kind === 'subjects')),
 });
 
+const gradeLevelsQuery = useQuery({
+  queryKey: computed(() => ['grade-levels', schoolUuid.value]),
+  queryFn: () => {
+    if (!schoolUuid.value) throw new Error('Select a school first.');
+    return listGradeLevels(schoolUuid.value);
+  },
+  enabled: computed(() =>
+    Boolean(schoolUuid.value && props.kind === 'sections' && drawerOpen.value),
+  ),
+});
+const activeGrades = computed(
+  () => gradeLevelsQuery.data.value?.filter((grade) => grade.is_active) ?? [],
+);
+const historicalSection = computed(() => {
+  const section = editing.value;
+  if (!section || !isSection(section) || !gradeLevelsQuery.isSuccess.value) return null;
+  return activeGrades.value.some((grade) => grade.uuid === section.grade_level_uuid)
+    ? null
+    : section;
+});
+const gradeSelectionUnavailable = computed(
+  () =>
+    props.kind === 'sections' &&
+    (!gradeLevelsQuery.isSuccess.value || (!activeGrades.value.length && !historicalSection.value)),
+);
+
 const totalPages = computed(() =>
   Math.max(1, Math.ceil((resourcesQuery.data.value?.total ?? 0) / PAGE_SIZE)),
 );
@@ -167,7 +194,7 @@ const initialValues = (subjectColor: string = DEFAULT_SUBJECT_COLOR): ResourceFo
   department_uuid: null,
   required_room_type: '',
   color: subjectColor,
-  grade_level: 7,
+  grade_level_uuid: null,
   student_count: 0,
   room_type: '',
   capacity: 40,
@@ -182,7 +209,7 @@ const [code] = defineField('code');
 const [departmentUuid] = defineField('department_uuid');
 const [requiredRoomType] = defineField('required_room_type');
 const [color] = defineField('color');
-const [gradeLevel] = defineField('grade_level');
+const [gradeLevelUuid] = defineField('grade_level_uuid');
 const [studentCount] = defineField('student_count');
 const [roomType] = defineField('room_type');
 const [capacity] = defineField('capacity');
@@ -235,7 +262,7 @@ function openEdit(resource: ResourceDto): void {
       department_uuid: isSubject(resource) ? resource.department_uuid : null,
       required_room_type: isSubject(resource) ? (resource.required_room_type ?? '') : '',
       color: isSubject(resource) ? resource.color : DEFAULT_SUBJECT_COLOR,
-      grade_level: isSection(resource) ? resource.grade_level : 7,
+      grade_level_uuid: isSection(resource) ? resource.grade_level_uuid : null,
       student_count: isSection(resource) ? resource.student_count : 0,
       room_type: isRoom(resource) ? resource.room_type : '',
       capacity: isRoom(resource) ? resource.capacity : 40,
@@ -251,7 +278,7 @@ function closeDrawer(): void {
 }
 
 const submitResource = handleSubmit(async (values) => {
-  if (!schoolUuid.value) return;
+  if (!schoolUuid.value || gradeSelectionUnavailable.value) return;
   submissionError.value = null;
   try {
     if (values.kind === 'subjects') {
@@ -572,15 +599,24 @@ watch(
           <label class="block">
             <span class="form-label">Grade level</span>
             <select
-              v-model="gradeLevel"
+              id="section-grade-level"
+              v-model="gradeLevelUuid"
               class="form-input"
-              :aria-invalid="Boolean(errors.grade_level)"
+              :disabled="gradeSelectionUnavailable"
+              :aria-invalid="Boolean(errors.grade_level_uuid)"
+              :aria-describedby="errors.grade_level_uuid ? 'section-grade-error' : undefined"
             >
-              <option v-for="grade in [7, 8, 9, 10, 11, 12]" :key="grade" :value="grade">
-                Grade {{ grade }}
+              <option :value="null" disabled>Select a grade level</option>
+              <option v-if="historicalSection" :value="historicalSection.grade_level_uuid">
+                Grade {{ historicalSection.grade_level }} (current assignment)
+              </option>
+              <option v-for="grade in activeGrades" :key="grade.uuid" :value="grade.uuid">
+                {{ grade.label }}
               </option>
             </select>
-            <span v-if="errors.grade_level" class="form-error">{{ errors.grade_level }}</span>
+            <span v-if="errors.grade_level_uuid" id="section-grade-error" class="form-error">
+              {{ errors.grade_level_uuid }}
+            </span>
           </label>
           <label class="block">
             <span class="form-label">Student count</span>
@@ -595,6 +631,32 @@ watch(
             <span v-if="errors.student_count" class="form-error">{{ errors.student_count }}</span>
           </label>
         </div>
+        <p
+          v-if="kind === 'sections' && gradeLevelsQuery.isPending.value"
+          role="status"
+          class="text-sm text-slate-600"
+        >
+          Loading grade levels…
+        </p>
+        <AppAlert v-if="kind === 'sections' && gradeLevelsQuery.isError.value" tone="danger">
+          {{ gradeLevelsQuery.error.value?.message }}
+          <BaseButton
+            type="button"
+            variant="secondary"
+            size="sm"
+            @click="gradeLevelsQuery.refetch()"
+          >
+            Retry
+          </BaseButton>
+        </AppAlert>
+        <AppAlert
+          v-else-if="
+            kind === 'sections' && gradeLevelsQuery.isSuccess.value && gradeSelectionUnavailable
+          "
+          tone="info"
+        >
+          Add an active grade in Grade Levels before creating sections.
+        </AppAlert>
         <template v-if="kind === 'rooms'">
           <label class="block">
             <span class="form-label">Room type</span>
@@ -630,7 +692,7 @@ watch(
           <BaseButton variant="secondary" :disabled="isSubmitting" @click="closeDrawer"
             >Cancel</BaseButton
           >
-          <BaseButton type="submit" :disabled="isSubmitting">{{
+          <BaseButton type="submit" :disabled="isSubmitting || gradeSelectionUnavailable">{{
             isSubmitting ? (editing ? 'Updating…' : 'Saving…') : editing ? 'Update' : 'Save'
           }}</BaseButton>
         </div>

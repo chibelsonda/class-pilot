@@ -89,17 +89,21 @@ public sealed class SectionConfiguration : IEntityTypeConfiguration<Section>
         builder.Property(section => section.SchoolYearId).HasColumnName("school_year_id");
         builder.Property(section => section.Code).HasColumnName("code").HasMaxLength(40).IsRequired();
         builder.Property(section => section.Name).HasColumnName("name").HasMaxLength(150).IsRequired();
-        builder.Property(section => section.GradeLevel).HasColumnName("grade_level");
+        builder.Property(section => section.GradeLevelId).HasColumnName("grade_level_id");
         builder.Property(section => section.StudentCount).HasColumnName("student_count");
         builder.Property(section => section.IsActive).HasColumnName("is_active").HasDefaultValue(true);
         builder.Property(section => section.CreatedAt).HasColumnName("created_at").HasDefaultValueSql("now()");
         builder.Property(section => section.UpdatedAt).HasColumnName("updated_at").HasDefaultValueSql("now()");
         builder.HasIndex(section => section.Uuid).IsUnique();
-        builder.HasIndex(section => new { section.SchoolYearId, section.GradeLevel, section.Name }).IsUnique();
+        builder.HasIndex(section => new { section.SchoolYearId, section.GradeLevelId, section.Name }).IsUnique();
         builder.HasAlternateKey(section => new { section.SchoolId, section.SchoolYearId, section.Id });
         builder.HasOne(section => section.SchoolYear).WithMany()
             .HasForeignKey(section => new { section.SchoolId, section.SchoolYearId })
             .HasPrincipalKey(year => new { year.SchoolId, year.Id })
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne(section => section.GradeLevel).WithMany()
+            .HasForeignKey(section => new { section.SchoolId, section.GradeLevelId })
+            .HasPrincipalKey(grade => new { grade.SchoolId, grade.Id })
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

@@ -35,6 +35,14 @@ public sealed class RestoreScheduleEditRequestValidator : AbstractValidator<Rest
     }
 }
 
+public sealed record ValidateScheduleDraftRequest(int ExpectedRevision);
+
+public sealed class ValidateScheduleDraftRequestValidator : AbstractValidator<ValidateScheduleDraftRequest>
+{
+    public ValidateScheduleDraftRequestValidator() =>
+        RuleFor(request => request.ExpectedRevision).GreaterThanOrEqualTo(1);
+}
+
 public sealed record TransitionScheduleVersionRequest(
     int ExpectedRevision, string Action, string Comment = "");
 

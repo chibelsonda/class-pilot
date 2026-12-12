@@ -11,5 +11,4 @@ public sealed record SaveSchoolProfileRequest(
     string? SchoolHeadName,
     string? ContactEmail,
     string? ContactPhone,
-    short[] SupportedGradeLevels,
     string Timezone);

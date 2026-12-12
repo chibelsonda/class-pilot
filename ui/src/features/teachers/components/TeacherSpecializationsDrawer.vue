@@ -122,7 +122,7 @@ const onSubmit = handleSubmit(async (formValues) => {
   >
     <form class="space-y-5" @submit="onSubmit">
       <div
-        class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900"
+        class="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-900 dark:border-amber-900 dark:bg-amber-950/45 dark:text-amber-100"
       >
         Scheduling readiness treats these qualifications as mandatory. Assignments are never used as
         implicit proof of qualification.
@@ -145,7 +145,7 @@ const onSubmit = handleSubmit(async (formValues) => {
 
       <div
         v-if="optionsQuery.isLoading.value"
-        class="rounded-xl border border-slate-200 p-5 text-sm text-slate-500"
+        class="rounded-xl border border-slate-200 p-5 text-sm text-slate-500 dark:border-slate-800"
       >
         Loading subject catalog…
       </div>
@@ -160,7 +160,7 @@ const onSubmit = handleSubmit(async (formValues) => {
         v-else
         class="form-control-frame max-h-[52vh] space-y-2 overflow-y-auto rounded-xl border p-3"
         :aria-invalid="Boolean(errors.subject_uuids)"
-        :class="errors.subject_uuids ? 'border-red-500 bg-red-50/40' : ''"
+        :class="errors.subject_uuids ? 'border-red-500 bg-red-50/40 dark:bg-red-950/45' : ''"
       >
         <legend class="sr-only">Qualified subjects</legend>
         <label

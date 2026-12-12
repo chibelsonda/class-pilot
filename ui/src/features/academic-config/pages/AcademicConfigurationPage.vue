@@ -39,6 +39,7 @@ import {
   saveCurriculumRequirement,
   type ConfigurationDto,
 } from '../services/configurationService';
+import { listGradeLevels } from '../services/configurationApi';
 
 const props = defineProps<{ kind: ConfigurationKind }>();
 const context = useContextStore();
@@ -122,10 +123,21 @@ const configurationsQuery = useQuery({
 });
 
 const gradeLevelsQuery = useQuery({
-  queryKey: computed(() => ['configuration-grade-level-options', schoolUuid.value]),
-  queryFn: () => listConfigurations('grade-levels', configurationContext.value),
+  queryKey: computed(() => ['grade-levels', schoolUuid.value]),
+  queryFn: () => listGradeLevels(configurationContext.value.schoolUuid),
   enabled: computed(() => Boolean(schoolUuid.value && props.kind === 'curricula')),
 });
+const availableGradeNumbers = computed(() =>
+  [7, 8, 9, 10, 11, 12].filter(
+    (number) =>
+      !configurationsQuery.data.value?.some(
+        (item) => isGradeLevel(item) && item.is_active && item.grade_number === number,
+      ),
+  ),
+);
+const gradeNumberOptions = computed(() =>
+  isGradeLevel(editing.value) ? [editing.value.grade_number] : availableGradeNumbers.value,
+);
 
 const sectionsQuery = useQuery({
   queryKey: computed(() => [
@@ -238,7 +250,14 @@ function openCreate(): void {
   codeWasEdited.value = false;
   createNewVersion.value = false;
   submissionError.value = null;
-  resetForm({ values: configurationDefaults() });
+  const values = configurationDefaults();
+  if (props.kind === 'grade-levels') {
+    const grade = availableGradeNumbers.value[0];
+    if (grade === undefined) return;
+    values.grade_number = grade;
+    values.label = `Grade ${grade}`;
+  }
+  resetForm({ values });
   drawerOpen.value = true;
 }
 
@@ -315,7 +334,12 @@ const submitConfiguration = handleSubmit(async (values) => {
     toast.success(`${copy.value.singular[0]?.toUpperCase()}${copy.value.singular.slice(1)} saved.`);
     closeDrawer();
     await queryClient.invalidateQueries({ queryKey: ['academic-configurations'] });
-    await queryClient.invalidateQueries({ queryKey: ['configuration-grade-level-options'] });
+    if (props.kind === 'grade-levels') {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['grade-levels', schoolUuid.value] }),
+        queryClient.invalidateQueries({ queryKey: ['school-profile', schoolUuid.value] }),
+      ]);
+    }
   } catch (error) {
     submissionError.value =
       error instanceof Error ? error.message : 'The record could not be saved.';
@@ -334,6 +358,12 @@ const archiveMutation = useMutation({
     );
     selectedCurriculum.value = null;
     await queryClient.invalidateQueries({ queryKey: ['academic-configurations'] });
+    if (props.kind === 'grade-levels') {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['grade-levels', schoolUuid.value] }),
+        queryClient.invalidateQueries({ queryKey: ['school-profile', schoolUuid.value] }),
+      ]);
+    }
   },
 });
 
@@ -467,7 +497,10 @@ watch(
           {{ copy.description }}
         </p>
       </div>
-      <BaseButton v-if="canManage" @click="openCreate"
+      <BaseButton
+        v-if="canManage && (kind !== 'grade-levels' || availableGradeNumbers.length)"
+        :disabled="kind === 'grade-levels' && !configurationsQuery.isSuccess.value"
+        @click="openCreate"
         ><Plus :size="17" />Add {{ copy.singular }}</BaseButton
       >
     </div>
@@ -620,9 +653,10 @@ watch(
             ><select
               v-model="gradeNumber"
               class="form-input"
+              :disabled="Boolean(editing)"
               :aria-invalid="Boolean(errors.grade_number)"
             >
-              <option v-for="grade in [7, 8, 9, 10, 11, 12]" :key="grade" :value="grade">
+              <option v-for="grade in gradeNumberOptions" :key="grade" :value="grade">
                 Grade {{ grade }}
               </option></select
             ><span v-if="errors.grade_number" class="form-error">{{
@@ -757,7 +791,9 @@ watch(
               ></span
             ></label
           >
-          <p class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <p
+            class="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/45 dark:text-amber-100"
+          >
             Configurations are not represented as official DepEd templates unless independently
             verified with a cited policy reference.
           </p>
@@ -901,7 +937,7 @@ watch(
           >
             <option value="" disabled>Select a grade level</option>
             <option
-              v-for="grade in gradeLevelsQuery.data.value?.filter(isGradeLevel) ?? []"
+              v-for="grade in gradeLevelsQuery.data.value?.filter((item) => item.is_active) ?? []"
               :key="grade.uuid"
               :value="grade.uuid"
             >

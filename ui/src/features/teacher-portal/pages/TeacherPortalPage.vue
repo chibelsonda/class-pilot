@@ -369,7 +369,7 @@ function downloadProgram(): void {
         <div
           class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
         >
-          <School :size="19" class="text-brand-700" />
+          <School :size="19" class="text-brand-700 dark:text-brand-300" />
           <p class="mt-4 text-sm text-slate-500">Teacher</p>
           <p class="mt-1 font-bold text-slate-950 dark:text-white">
             {{ portal.data.value.teacher_name }}
@@ -381,7 +381,7 @@ function downloadProgram(): void {
         <div
           class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
         >
-          <Gauge :size="19" class="text-brand-700" />
+          <Gauge :size="19" class="text-brand-700 dark:text-brand-300" />
           <p class="mt-4 text-sm text-slate-500">Weekly teaching load</p>
           <p class="mt-1 text-2xl font-extrabold text-slate-950 dark:text-white">
             {{ portal.data.value.weekly_minutes }} min
@@ -393,7 +393,7 @@ function downloadProgram(): void {
         <div
           class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
         >
-          <CalendarClock :size="19" class="text-brand-700" />
+          <CalendarClock :size="19" class="text-brand-700 dark:text-brand-300" />
           <p class="mt-4 text-sm text-slate-500">Published version</p>
           <p class="mt-1 text-2xl font-extrabold text-slate-950 dark:text-white">
             {{ portal.data.value.version_number ? `v${portal.data.value.version_number}` : 'None' }}
@@ -405,7 +405,7 @@ function downloadProgram(): void {
         <div
           class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
         >
-          <CalendarOff :size="19" class="text-brand-700" />
+          <CalendarOff :size="19" class="text-brand-700 dark:text-brand-300" />
           <p class="mt-4 text-sm text-slate-500">Assignments</p>
           <p class="mt-1 text-2xl font-extrabold text-slate-950 dark:text-white">
             {{ portal.data.value.subject_count }} subjects

@@ -362,7 +362,7 @@ function presetLabel(value: SchedulingPolicyProfileApiRow['optimization_preset']
           </div>
           <div class="form-control-frame rounded-xl border p-4">
             <div class="mb-4 flex items-center gap-2">
-              <SlidersHorizontal :size="18" class="text-brand-700" />
+              <SlidersHorizontal :size="18" class="text-brand-700 dark:text-brand-300" />
               <h3 class="font-extrabold text-slate-900 dark:text-white">Preference weights</h3>
             </div>
             <div class="space-y-4">

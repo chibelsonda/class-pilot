@@ -27,6 +27,7 @@ export const backendSchedulingJobSchema = z
     solver_kind: z.literal('ortools_cp_sat'),
     seed: z.number().int(),
     time_limit_ms: z.number().int().min(1000).max(300000),
+    expected_meeting_count: z.number().int().positive().optional(),
     regeneration_scope: z.enum(['full', 'teacher', 'section']),
     baseline_schedule_version_uuid: uuidSchema.nullable(),
     scope_resource_uuid: uuidSchema.nullable(),

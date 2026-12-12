@@ -9,7 +9,7 @@ export const TIMELINE_VISUAL_INTERVAL_MINUTES = 15;
 // starts (for example 7:15 and 7:45) are explicit and easy to scan.
 export const TIMELINE_LABEL_INTERVAL_MINUTES = 15;
 export const TIMELINE_SNAP_INTERVAL_MINUTES = 15;
-export const TIMELINE_PIXELS_PER_MINUTE = 2.2;
+const TIMELINE_PIXELS_PER_MINUTE = 2.2;
 export const TIMELINE_DEFAULT_START_MINUTE = 7 * 60;
 
 export interface TimetableTimelineBounds {
@@ -32,13 +32,6 @@ export interface TimetableTimelineLayout<TEntry extends TimetableGridEntry> {
   entry: TEntry;
   lane: number;
   laneCount: number;
-  topMinutes: number;
-  durationMinutes: number;
-}
-
-export interface TimetableTimelineEntry {
-  topMinutes: number;
-  durationMinutes: number;
 }
 
 function floorToInterval(minute: number, interval: number): number {
@@ -111,10 +104,9 @@ export function buildTimetableTimelineLabels(
 
 export function buildTimetableTimelineSlots(
   bounds: TimetableTimelineBounds,
-  entries: readonly TimetableTimelineEntry[],
+  entries: readonly TimetableGridEntry[],
   minimumCardHeight: number,
 ): TimetableTimelineSlotPosition[] {
-  const baseSlotHeight = TIMELINE_VISUAL_INTERVAL_MINUTES * TIMELINE_PIXELS_PER_MINUTE;
   const slots: TimetableTimelineSlotPosition[] = [];
   let top = 0;
 
@@ -124,27 +116,18 @@ export function buildTimetableTimelineSlots(
     minute += TIMELINE_VISUAL_INTERVAL_MINUTES
   ) {
     const slotEnd = Math.min(bounds.endsAtMinute, minute + TIMELINE_VISUAL_INTERVAL_MINUTES);
-    let requiredHeight = baseSlotHeight;
+    let pixelsPerMinute = TIMELINE_PIXELS_PER_MINUTE;
 
     for (const entry of entries) {
-      const entryEnd = entry.topMinutes + entry.durationMinutes;
-      const overlapMinutes = Math.max(
-        0,
-        Math.min(entryEnd, slotEnd) - Math.max(entry.topMinutes, minute),
-      );
-      if (!overlapMinutes || entry.durationMinutes <= 0) continue;
+      const duration = entry.ends_at_minute - entry.starts_at_minute;
+      if (duration <= 0 || entry.starts_at_minute >= slotEnd || entry.ends_at_minute <= minute)
+        continue;
 
-      const cardHeight = Math.max(
-        minimumCardHeight,
-        entry.durationMinutes * TIMELINE_PIXELS_PER_MINUTE - 8,
-      );
-      requiredHeight = Math.max(
-        requiredHeight,
-        (cardHeight * overlapMinutes) / entry.durationMinutes,
-      );
+      // A meeting can occupy part of a slot, so reserve space by the minute.
+      pixelsPerMinute = Math.max(pixelsPerMinute, minimumCardHeight / duration);
     }
 
-    const height = Math.max(baseSlotHeight, requiredHeight);
+    const height = (slotEnd - minute) * pixelsPerMinute;
     slots.push({ minute, top, height });
     top += height;
   }
@@ -179,8 +162,6 @@ export function buildTimetableTimelineLayouts<
       entry,
       lane,
       laneCount: 0,
-      topMinutes: entry.starts_at_minute,
-      durationMinutes: Math.max(1, entry.ends_at_minute - entry.starts_at_minute),
     });
   }
 

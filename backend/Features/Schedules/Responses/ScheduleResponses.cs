@@ -4,7 +4,8 @@ namespace ClassPilot.Api.Features.Schedules.Responses;
 
 public sealed record ScheduleVersionResponse(
     Guid VersionUuid, int VersionNumber, string Status, int Revision, int? Seed,
-    long EntryCount, DateTimeOffset CreatedAt, DateTimeOffset? PublishedAt, bool InputsStale);
+    long EntryCount, DateTimeOffset CreatedAt, DateTimeOffset? PublishedAt,
+    bool InputsStale, bool InputsUnverified);
 
 public sealed record ScheduleEntryResponse(
     Guid EntryUuid, Guid AssignmentUuid, short MeetingIndex, Guid TeacherUuid, string TeacherName,

@@ -50,7 +50,6 @@ export async function saveSchoolProfile(
       school_head_name: values.school_head_name || null,
       contact_email: values.contact_email || null,
       contact_phone: values.contact_phone || null,
-      supported_grade_levels: values.supported_grade_levels,
       timezone: values.timezone,
     }),
   });

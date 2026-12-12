@@ -437,8 +437,8 @@ function closeDrawer(): void {
                 class="rounded-md border p-3 text-sm"
                 :class="
                   diagnostic.severity === 'error'
-                    ? 'border-red-200 bg-red-50 text-red-800'
-                    : 'border-amber-200 bg-amber-50 text-amber-900'
+                    ? 'border-red-200 bg-red-50 text-red-800 dark:border-red-900 dark:bg-red-950/45 dark:text-red-100'
+                    : 'border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950/45 dark:text-amber-100'
                 "
               >
                 <span class="font-semibold"

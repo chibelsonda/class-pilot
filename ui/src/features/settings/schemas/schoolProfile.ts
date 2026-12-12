@@ -20,9 +20,6 @@ export const schoolProfileSchema = z.object({
   school_head_name: z.string().trim().max(200).default(''),
   contact_email: z.union([z.literal(''), z.email('Enter a valid email address')]).default(''),
   contact_phone: z.string().trim().max(50).default(''),
-  supported_grade_levels: z
-    .array(z.coerce.number().int().min(7).max(12))
-    .min(1, 'Select at least one grade level'),
   timezone: z.literal('Asia/Manila'),
   remove_logo: z.boolean().default(false),
 });

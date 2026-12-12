@@ -45,7 +45,9 @@ deployment responsibilities.
 - `ui/src/engine`: framework-independent normalization, constraints, validation, and solving.
 - `ui/src/workers`: message adapters only.
 
-Vue Query owns remote data. Pinia owns active tenant/term context, theme preferences, and transient scheduling results. Switching tenant must cancel requests and clear tenant-sensitive cache entries before the new context renders.
+Vue Query owns remote data. Pinia owns active tenant/term context and transient scheduling results. Switching tenant must cancel requests and clear tenant-sensitive cache entries before the new context renders.
+
+The root app applies the saved theme to the document, including routes outside the authenticated layout. Master Timetable and Schedule Views use the same timeline grid and draw subject tints against the current theme's card background. Both edges of each schedule card use the time axis's scale, including bands expanded to make shorter meetings readable.
 
 The migrated feature services use the typed ASP.NET HTTP client. No hosted-provider adapter is part
 of the runtime.

@@ -355,7 +355,10 @@ namespace ClassPilot.Api.Data.Migrations
                     b.HasIndex("SchoolId", "GradeNumber")
                         .IsUnique();
 
-                    b.ToTable("grade_levels", "app");
+                    b.ToTable("grade_levels", "app", t =>
+                        {
+                            t.HasCheckConstraint("ck_grade_levels_grade_number", "grade_number BETWEEN 7 AND 12");
+                        });
                 });
 
             modelBuilder.Entity("ClassPilot.Api.Features.AcademicConfiguration.Entities.LearningGroup", b =>
@@ -2942,13 +2945,6 @@ namespace ClassPilot.Api.Data.Migrations
                         .HasDefaultValue("active")
                         .HasColumnName("status");
 
-                    b.PrimitiveCollection<short[]>("SupportedGradeLevels")
-                        .IsRequired()
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("smallint[]")
-                        .HasColumnName("supported_grade_levels")
-                        .HasDefaultValueSql("ARRAY[7,8,9,10,11,12]::smallint[]");
-
                     b.Property<string>("Timezone")
                         .IsRequired()
                         .ValueGeneratedOnAdd()
@@ -2977,8 +2973,6 @@ namespace ClassPilot.Api.Data.Migrations
                     b.ToTable("schools", "app", t =>
                         {
                             t.HasCheckConstraint("ck_schools_school_type", "school_type IN ('public_secondary', 'public_integrated', 'science_high_school', 'private', 'laboratory', 'other')");
-
-                            t.HasCheckConstraint("ck_schools_supported_grade_levels", "cardinality(supported_grade_levels) > 0 AND supported_grade_levels <@ ARRAY[7,8,9,10,11,12]::smallint[]");
                         });
                 });
 
@@ -3207,9 +3201,9 @@ namespace ClassPilot.Api.Data.Migrations
                         .HasColumnName("created_at")
                         .HasDefaultValueSql("now()");
 
-                    b.Property<short>("GradeLevel")
-                        .HasColumnType("smallint")
-                        .HasColumnName("grade_level");
+                    b.Property<long>("GradeLevelId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("grade_level_id");
 
                     b.Property<bool>("IsActive")
                         .ValueGeneratedOnAdd()
@@ -3252,7 +3246,9 @@ namespace ClassPilot.Api.Data.Migrations
                     b.HasIndex("Uuid")
                         .IsUnique();
 
-                    b.HasIndex("SchoolYearId", "GradeLevel", "Name")
+                    b.HasIndex("SchoolId", "GradeLevelId");
+
+                    b.HasIndex("SchoolYearId", "GradeLevelId", "Name")
                         .IsUnique();
 
                     b.ToTable("sections", "app");
@@ -4214,6 +4210,17 @@ namespace ClassPilot.Api.Data.Migrations
                     b.Navigation("Curriculum");
                 });
 
+            modelBuilder.Entity("ClassPilot.Api.Features.AcademicConfiguration.Entities.GradeLevel", b =>
+                {
+                    b.HasOne("ClassPilot.Api.Features.Schools.Entities.School", "School")
+                        .WithMany("GradeLevels")
+                        .HasForeignKey("SchoolId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("School");
+                });
+
             modelBuilder.Entity("ClassPilot.Api.Features.AcademicConfiguration.Entities.LearningGroup", b =>
                 {
                     b.HasOne("ClassPilot.Api.Features.Schools.Entities.SchoolYear", "SchoolYear")
@@ -4787,12 +4794,21 @@ namespace ClassPilot.Api.Data.Migrations
 
             modelBuilder.Entity("ClassPilot.Api.Features.Sections.Entities.Section", b =>
                 {
+                    b.HasOne("ClassPilot.Api.Features.AcademicConfiguration.Entities.GradeLevel", "GradeLevel")
+                        .WithMany()
+                        .HasForeignKey("SchoolId", "GradeLevelId")
+                        .HasPrincipalKey("SchoolId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
                     b.HasOne("ClassPilot.Api.Features.Schools.Entities.SchoolYear", "SchoolYear")
                         .WithMany()
                         .HasForeignKey("SchoolId", "SchoolYearId")
                         .HasPrincipalKey("SchoolId", "Id")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+
+                    b.Navigation("GradeLevel");
 
                     b.Navigation("SchoolYear");
                 });
@@ -5040,6 +5056,8 @@ namespace ClassPilot.Api.Data.Migrations
 
             modelBuilder.Entity("ClassPilot.Api.Features.Schools.Entities.School", b =>
                 {
+                    b.Navigation("GradeLevels");
+
                     b.Navigation("Memberships");
 
                     b.Navigation("SchoolYears");

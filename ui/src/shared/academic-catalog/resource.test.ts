@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { resourceFormSchema } from './resource';
 
+const gradeUuid = '20000000-0000-4000-8000-000000000010';
+
 describe('resource form schema', () => {
   it('normalizes a valid section', () => {
     const result = resourceFormSchema.parse({
@@ -10,12 +12,12 @@ describe('resource form schema', () => {
       department_uuid: null,
       required_room_type: '',
       color: '#047857',
-      grade_level: '10',
+      grade_level_uuid: gradeUuid,
       student_count: '42',
       room_type: '',
       capacity: 40,
     });
-    expect(result.grade_level).toBe(10);
+    expect(result.grade_level_uuid).toBe(gradeUuid);
     expect(result.student_count).toBe(42);
   });
 
@@ -28,7 +30,7 @@ describe('resource form schema', () => {
         department_uuid: null,
         required_room_type: '',
         color: '#047857',
-        grade_level: 7,
+        grade_level_uuid: kind === 'sections' ? gradeUuid : null,
         student_count: 40,
         room_type: kind === 'rooms' ? 'Classroom' : '',
         capacity: 40,
@@ -45,7 +47,6 @@ describe('resource form schema', () => {
       department_uuid: null,
       required_room_type: '',
       color: '#047857',
-      grade_level: 7,
       student_count: 0,
       room_type: '',
       capacity: 40,
@@ -64,11 +65,18 @@ describe('resource form schema', () => {
       department_uuid: 'not-a-uuid',
       required_room_type: '',
       color: '#2563EB',
-      grade_level: 7,
       student_count: 0,
       room_type: '',
       capacity: 40,
     });
     expect(result.success).toBe(false);
+  });
+
+  it('requires a catalog grade UUID for sections', () => {
+    const section = { kind: 'sections', name: 'Rizal', department_uuid: null };
+    expect(resourceFormSchema.safeParse(section).success).toBe(false);
+    expect(resourceFormSchema.safeParse({ ...section, grade_level_uuid: '10' }).success).toBe(
+      false,
+    );
   });
 });

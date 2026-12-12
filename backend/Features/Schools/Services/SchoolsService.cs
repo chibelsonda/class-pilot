@@ -1,5 +1,6 @@
 using ClassPilot.Api.Common.Security;
 using ClassPilot.Api.Data;
+using ClassPilot.Api.Features.AcademicConfiguration.Entities;
 using ClassPilot.Api.Features.Schools.Responses;
 using ClassPilot.Api.Features.Schools.Entities;
 using ClassPilot.Api.Features.Schools.Requests;
@@ -37,6 +38,15 @@ public sealed class SchoolsService(AppDbContext dbContext)
                 : request.SchoolCode.Trim().ToUpperInvariant(),
             Timezone = request.Timezone.Trim()
         };
+        for (short grade = 7; grade <= 12; grade++)
+        {
+            school.GradeLevels.Add(new GradeLevel
+            {
+                GradeNumber = grade,
+                Label = $"Grade {grade}",
+                Stage = GradeLevel.StageFor(grade)
+            });
+        }
         var membership = new SchoolMembership
         {
             School = school,

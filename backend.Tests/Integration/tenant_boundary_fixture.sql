@@ -21,14 +21,23 @@ set email = excluded.email,
 
 insert into app.schools (
     uuid, name, school_code, school_type, region, schools_division, district,
-    supported_grade_levels, timezone, status
+    timezone, status
 )
 values
-    ('10000000-0000-4000-8000-000000000001', 'ClassPilot Tenant A School', 'TEST-A', 'public_secondary', 'Test Region', 'Test Division', 'Test District', ARRAY[7,8,9,10,11,12]::smallint[], 'Asia/Manila', 'active'),
-    ('10000000-0000-4000-8000-000000000010', 'ClassPilot Tenant B School', 'TEST-B', 'public_secondary', 'Test Region', 'Test Division', 'Test District', ARRAY[7,8,9,10,11,12]::smallint[], 'Asia/Manila', 'active')
+    ('10000000-0000-4000-8000-000000000001', 'ClassPilot Tenant A School', 'TEST-A', 'public_secondary', 'Test Region', 'Test Division', 'Test District', 'Asia/Manila', 'active'),
+    ('10000000-0000-4000-8000-000000000010', 'ClassPilot Tenant B School', 'TEST-B', 'public_secondary', 'Test Region', 'Test Division', 'Test District', 'Asia/Manila', 'active')
 on conflict (uuid) do update
 set name = excluded.name,
     status = 'active';
+
+insert into app.grade_levels (school_id, grade_number, label, stage)
+select school.id, grade.number, 'Grade ' || grade.number,
+    case when grade.number <= 10 then 'junior_high' else 'senior_high' end
+from app.schools school
+cross join generate_series(7, 12) as grade(number)
+where school.uuid in ('10000000-0000-4000-8000-000000000001', '10000000-0000-4000-8000-000000000010')
+on conflict (school_id, grade_number) do update
+set is_active = true, archived_at = null;
 
 insert into app.school_years (uuid, school_id, name, starts_on, ends_on, is_active)
 select fixture.year_uuid, school.id, '2026-2027', date '2026-06-08', date '2027-04-08', true
@@ -98,14 +107,15 @@ where school.uuid = '10000000-0000-4000-8000-000000000010'::uuid
 on conflict (uuid) do update
 set is_active = true;
 
-insert into app.sections (uuid, school_id, school_year_id, code, name, grade_level, student_count, is_active)
-select fixture.section_uuid, school.id, school_year.id, '7-A', 'Grade 7 - A', 7, 30, true
+insert into app.sections (uuid, school_id, school_year_id, code, name, grade_level_id, student_count, is_active)
+select fixture.section_uuid, school.id, school_year.id, '7-A', 'Grade 7 - A', grade.id, 30, true
 from (values
     ('40000000-0000-4000-8000-000000000001'::uuid, '10000000-0000-4000-8000-000000000001'::uuid, '10000000-0000-4000-8000-000000000002'::uuid),
     ('40000000-0000-4000-8000-000000000010'::uuid, '10000000-0000-4000-8000-000000000010'::uuid, '10000000-0000-4000-8000-000000000011'::uuid)
 ) as fixture(section_uuid, school_uuid, year_uuid)
 join app.schools school on school.uuid = fixture.school_uuid
 join app.school_years school_year on school_year.uuid = fixture.year_uuid
+join app.grade_levels grade on grade.school_id = school.id and grade.grade_number = 7
 on conflict (uuid) do update
 set is_active = true;
 

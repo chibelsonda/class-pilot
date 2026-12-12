@@ -52,7 +52,6 @@ describe('backend school-profile API', () => {
       school_head_name: '',
       contact_email: '',
       contact_phone: '',
-      supported_grade_levels: profile.supported_grade_levels,
       timezone: 'Asia/Manila',
       remove_logo: false,
     });

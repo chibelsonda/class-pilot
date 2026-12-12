@@ -1,3 +1,5 @@
+using ClassPilot.Api.Features.AcademicConfiguration.Entities;
+
 namespace ClassPilot.Api.Features.Schools.Entities;
 
 public sealed class School
@@ -30,8 +32,6 @@ public sealed class School
 
     public Guid? LogoAssetUuid { get; set; }
 
-    public short[] SupportedGradeLevels { get; set; } = [7, 8, 9, 10, 11, 12];
-
     public string Timezone { get; set; } = "Asia/Manila";
 
     public string Status { get; set; } = "active";
@@ -43,4 +43,6 @@ public sealed class School
     public ICollection<SchoolMembership> Memberships { get; set; } = [];
 
     public ICollection<SchoolYear> SchoolYears { get; set; } = [];
+
+    public ICollection<GradeLevel> GradeLevels { get; set; } = [];
 }

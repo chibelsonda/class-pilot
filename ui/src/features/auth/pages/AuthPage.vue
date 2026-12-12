@@ -208,14 +208,14 @@ async function submit(values: Record<string, unknown>): Promise<void> {
           <RouterLink
             v-if="mode === 'sign-in'"
             to="/forgot-password"
-            class="font-semibold text-brand-700 hover:text-brand-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-brand-400"
+            class="font-semibold text-brand-700 hover:text-brand-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-brand-400 dark:hover:text-brand-300"
           >
             Forgot password?
           </RouterLink>
           <button
             v-if="mode === 'sign-in'"
             type="button"
-            class="font-semibold text-brand-700 hover:text-brand-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-brand-400"
+            class="font-semibold text-brand-700 hover:text-brand-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-brand-400 dark:hover:text-brand-300"
             @click="setMode('sign-up')"
           >
             Create an account
@@ -223,7 +223,7 @@ async function submit(values: Record<string, unknown>): Promise<void> {
           <button
             v-else
             type="button"
-            class="font-semibold text-brand-700 hover:text-brand-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-brand-400"
+            class="font-semibold text-brand-700 hover:text-brand-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-brand-400 dark:hover:text-brand-300"
             @click="setMode('sign-in')"
           >
             Back to sign in

@@ -4,6 +4,7 @@ import { RouterView } from 'vue-router';
 import { useQueryClient } from '@tanstack/vue-query';
 import { router } from '@/app/router';
 import { useAuthStore } from '@/features/auth/stores/auth';
+import { useTheme } from '@/features/settings/composables/useTheme';
 import { useContextStore } from '@/features/settings/stores/context';
 import { isAuthConfigured } from '@/shared/lib/env';
 import ToastViewport from '@/shared/components/feedback/ToastViewport.vue';
@@ -12,6 +13,7 @@ import ConfirmationDialog from '@/shared/components/feedback/ConfirmationDialog.
 const auth = useAuthStore();
 const context = useContextStore();
 const queryClient = useQueryClient();
+useTheme();
 
 watch(
   () => auth.isAuthenticated,

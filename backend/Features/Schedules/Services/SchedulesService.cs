@@ -46,16 +46,21 @@ public sealed class SchedulesService(
                 version.PublishedAt
             })
             .ToListAsync(cancellationToken);
-        return versions.Select(version => new ScheduleVersionResponse(
-            version.Uuid,
-            version.VersionNumber,
-            version.Status,
-            version.Revision,
-            version.Seed,
-            version.EntryCount,
-            ToDateTimeOffset(version.CreatedAt),
-            version.PublishedAt.HasValue ? ToDateTimeOffset(version.PublishedAt.Value) : null,
-            version.Status is not ("published" or "archived") && version.InputRevision != term.SchedulingInputRevision)).ToArray();
+        return versions.Select(version =>
+        {
+            var requiresCurrentInputs = version.Status is not ("published" or "archived");
+            return new ScheduleVersionResponse(
+                version.Uuid,
+                version.VersionNumber,
+                version.Status,
+                version.Revision,
+                version.Seed,
+                version.EntryCount,
+                ToDateTimeOffset(version.CreatedAt),
+                version.PublishedAt.HasValue ? ToDateTimeOffset(version.PublishedAt.Value) : null,
+                InputsStale: requiresCurrentInputs && version.InputRevision != term.SchedulingInputRevision,
+                InputsUnverified: requiresCurrentInputs && version.InputRevision is null);
+        }).ToArray();
     }
 
     public async Task<IReadOnlyList<ScheduleEntryResponse>> ListEntriesAsync(
@@ -241,14 +246,69 @@ public sealed class SchedulesService(
     private async Task<ScheduleVersion> RequireEditableVersionAsync(
         AcademicTerm term, Guid scheduleVersionUuid, int expectedRevision, CancellationToken cancellationToken)
     {
+        var version = await RequireDraftAsync(term, scheduleVersionUuid, expectedRevision, cancellationToken);
+        SchedulingRevisions.RequireCurrent(term, version.InputRevision);
+        return version;
+    }
+
+    private async Task<ScheduleVersion> RequireDraftAsync(
+        AcademicTerm term, Guid scheduleVersionUuid, int expectedRevision, CancellationToken cancellationToken)
+    {
         var version = await dbContext.ScheduleVersions.SingleAsync(item =>
             item.SchoolId == term.SchoolId && item.AcademicTermId == term.Id && item.Uuid == scheduleVersionUuid, cancellationToken);
         if (version.Revision != expectedRevision)
             throw new AppException("The schedule changed in another session; reload before editing.", HttpStatusCode.Conflict);
         if (version.Status is not ("draft" or "changes_requested"))
             throw new AppException("Only draft or changes-requested schedules can be edited.");
-        SchedulingRevisions.RequireCurrent(term, version.InputRevision);
         return version;
+    }
+
+    public async Task<ScheduleWorkflowResponse> ValidateDraftAsync(
+        AuthenticatedUser user, Guid schoolUuid, Guid scheduleVersionUuid,
+        ValidateScheduleDraftRequest request, CancellationToken cancellationToken)
+    {
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var term = await revisions.LockVersionTermAsync(schoolId, scheduleVersionUuid, cancellationToken);
+        var version = await RequireDraftAsync(term, scheduleVersionUuid, request.ExpectedRevision, cancellationToken);
+        if (version.InputRevision.HasValue)
+        {
+            SchedulingRevisions.RequireCurrent(term, version.InputRevision);
+            return new(version.Uuid, version.Status, version.Revision, null);
+        }
+
+        var entries = (await LoadEditableEntriesAsync(version, cancellationToken)).Values
+            .ToDictionary(entry => (entry.TeachingAssignment.Uuid, (int)entry.MeetingIndex));
+        var placements = entries.Values.Select(entry => new SchedulingResultValidator.Placement(
+            entry.TeachingAssignment.Uuid, entry.MeetingIndex, entry.Room.Uuid,
+            ToPlacement(entry).TimeSlotUuid, entry.IsLocked, SlotBlock: null)).ToArray();
+        var validated = await ValidatePlacementsAsync(term, version, placements, cancellationToken);
+        foreach (var placement in validated)
+        {
+            var saved = entries[(placement.Request.AssignmentUuid, placement.Request.MeetingIndex)];
+            var current = placement.Candidate;
+            if (saved.DayOfWeek != current.Day || saved.StartsAtMinute != current.StartMinute
+                || saved.EndsAtMinute != current.EndMinute)
+            {
+                throw new AppException("A saved meeting no longer matches its time slot. Generate a current draft.",
+                    HttpStatusCode.Conflict);
+            }
+        }
+
+        // A draft's assignments may have changed since its bookings were last written.
+        await dbContext.Database.ExecuteSqlInterpolatedAsync($"""
+            SELECT app.refresh_schedule_bookings(entry)
+            FROM app.schedule_entries entry
+            WHERE entry.school_id = {schoolId} AND entry.schedule_version_id = {version.Id}
+            """, cancellationToken);
+        var now = DateTime.UtcNow;
+        version.InputRevision = term.SchedulingInputRevision;
+        version.Revision++;
+        version.UpdatedAt = now;
+        AddRevisionEvent(version, now);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
+        return new(version.Uuid, version.Status, version.Revision, null);
     }
 
     private async Task<Dictionary<Guid, ScheduleEntry>> LoadEditableEntriesAsync(
@@ -283,17 +343,7 @@ public sealed class SchedulesService(
             return new SchedulingResultValidator.Placement(entry.TeachingAssignment.Uuid, entry.MeetingIndex,
                 placement.RoomUuid, placement.TimeSlotUuid, entry.IsLocked, SlotBlock: null);
         }).ToArray();
-        var problem = await snapshots.BuildAsync(term.SchoolId, term, version.Seed ?? 0, 15_000,
-            cancellationToken, version.Id);
-        IReadOnlyList<SchedulingResultValidator.ValidatedPlacement> validated;
-        try
-        {
-            validated = SchedulingResultValidator.Validate(problem, finalPlacements, requireComplete: true);
-        }
-        catch (SchedulingContractException exception)
-        {
-            throw new AppException(exception.Message);
-        }
+        var validated = await ValidatePlacementsAsync(term, version, finalPlacements, cancellationToken);
         var byMeeting = validated.ToDictionary(item => (item.Request.AssignmentUuid, item.Request.MeetingIndex));
         var targetRooms = proposed.Select(item => item.RoomUuid).Distinct().ToArray();
         var roomIds = await dbContext.Rooms.AsNoTracking().Where(item =>
@@ -317,6 +367,22 @@ public sealed class SchedulesService(
         version.Revision++;
         version.UpdatedAt = now;
         AddRevisionEvent(version, now);
+    }
+
+    private async Task<IReadOnlyList<SchedulingResultValidator.ValidatedPlacement>> ValidatePlacementsAsync(
+        AcademicTerm term, ScheduleVersion version, IReadOnlyCollection<SchedulingResultValidator.Placement> placements,
+        CancellationToken cancellationToken)
+    {
+        var problem = await snapshots.BuildAsync(term.SchoolId, term, version.Seed ?? 0, 15_000,
+            cancellationToken, version.Id);
+        try
+        {
+            return SchedulingResultValidator.Validate(problem, placements, requireComplete: true);
+        }
+        catch (SchedulingContractException exception)
+        {
+            throw new AppException(exception.Message);
+        }
     }
 
     private async Task<ScheduleEditOperation> RecordOperationAsync(

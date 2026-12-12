@@ -64,6 +64,8 @@ The first HTTP contract is served by the .NET 10 API under `/api/v1`:
   `DELETE /api/v1/schools/{school_uuid}/generation-jobs/{job_uuid}`, and the preview/finalize routes
   expose tenant-authorized advanced-generation job control through UUID-only DTOs. These endpoints
   queue and review staged worker results; they do not make worker hosting operational.
+  Job lists include `expected_meeting_count` for the complete timetable, including any fixed
+  placements in a scoped run, and timestamps for request, first start, and completion.
 - The generation-job endpoint accepts `use_advanced_solver: false` for a standard run from
   scratch, with a time limit of at most 30 seconds. Advanced requests default to
   `use_advanced_solver: true` and require a writable subscription with `advanced_solver`. The
@@ -91,7 +93,11 @@ The first HTTP contract is served by the .NET 10 API under `/api/v1`:
   school administrator; the frontend still hands that code to the existing server-side invitation
   delivery remains an explicit server-side integration and is not treated as guaranteed by the API.
 - `GET`/`PUT`/`DELETE /api/v1/schools/{school_uuid}/grade-levels` expose UUID-only grade-level
-  configuration. `GET`/`PUT`/`DELETE /api/v1/schools/{school_uuid}/curricula` expose versioned
+  configuration. Grade numbers are stable. Archiving a grade retains existing references and blocks
+  new assignments. Adding an archived grade number restores its existing catalog record.
+  Section writes require `grade_level_uuid`. Section reads also return the catalog's numeric
+  `grade_level`, and section CSV imports resolve their numeric `grade_level` through the active
+  school catalog. `GET`/`PUT`/`DELETE /api/v1/schools/{school_uuid}/curricula` expose versioned
   curriculum configuration, while `/curriculum-requirements` provides requirement reads and
   mutations with explicit subject and grade-level UUIDs. Learning groups use
   `/school-years/{school_year_uuid}/learning-groups`; all configuration writes are validated,
@@ -102,8 +108,9 @@ The first HTTP contract is served by the .NET 10 API under `/api/v1`:
 /api/v1/schools/{school_uuid}/notification-preferences` expose per-user delivery preferences;
   notification payloads contain public schedule-version UUIDs only.
 - `GET`/`PUT /api/v1/schools/{school_uuid}/profile` expose the tenant-authorized school profile
-  read and update contract. Profile fields use explicit scalars and grade-number arrays. The
-  profile response exposes `logo_asset_uuid` when present. School administrators upload and remove
+  read and update contract. The read-only `supported_grade_levels` profile field reflects the
+  active school grade catalog. The profile response exposes `logo_asset_uuid` when present.
+  School administrators upload and remove
   logos through `POST`/`DELETE /api/v1/schools/{school_uuid}/media/profile/logo`.
 - `GET /api/v1/schools/{school_uuid}/media/{asset_uuid}` returns an authorized image stream.
   `POST`/`DELETE /api/v1/schools/{school_uuid}/media/teachers/{teacher_uuid}/photo` manages

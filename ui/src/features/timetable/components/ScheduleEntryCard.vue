@@ -96,7 +96,7 @@ function openDetailsFromCard(): void {
       </p>
       <span
         v-if="entry.is_locked"
-        class="absolute right-0 top-0 text-[10px] font-medium uppercase tracking-wide opacity-70"
+        class="absolute right-0 top-0 text-[10px] font-medium uppercase tracking-wide opacity-70 dark:opacity-100"
         >Locked</span
       >
       <div
@@ -168,9 +168,9 @@ function openDetailsFromCard(): void {
   z-index: 1;
 }
 
-:global(.dark) .schedule-entry-card {
-  border-color: color-mix(in srgb, var(--subject-color) 60%, #475569);
-  background-color: color-mix(in srgb, var(--subject-color) 18%, #020617);
+.dark .schedule-entry-card {
+  border-color: color-mix(in srgb, var(--subject-color) 30%, #a3a3a3);
+  background-color: color-mix(in srgb, var(--subject-color) 30%, #171717);
   color: #f8fafc;
 }
 </style>

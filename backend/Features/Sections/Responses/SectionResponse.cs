@@ -6,6 +6,7 @@ public sealed record SectionResponse(
     Guid SchoolYearUuid,
     string Code,
     string Name,
+    Guid GradeLevelUuid,
     short GradeLevel,
     int StudentCount,
     bool IsActive);

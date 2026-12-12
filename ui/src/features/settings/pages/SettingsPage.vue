@@ -69,7 +69,6 @@ function defaults(): SchoolProfileValues {
     school_head_name: '',
     contact_email: '',
     contact_phone: '',
-    supported_grade_levels: [7, 8, 9, 10, 11, 12],
     timezone: 'Asia/Manila',
     remove_logo: false,
   };
@@ -89,7 +88,6 @@ const [address] = defineField('address');
 const [schoolHeadName] = defineField('school_head_name');
 const [contactEmail] = defineField('contact_email');
 const [contactPhone] = defineField('contact_phone');
-const [supportedGradeLevels] = defineField('supported_grade_levels');
 const [timezone] = defineField('timezone');
 const [removeLogo] = defineField('remove_logo');
 
@@ -113,7 +111,6 @@ function openEditor(): void {
       school_head_name: profile.school_head_name ?? '',
       contact_email: profile.contact_email ?? '',
       contact_phone: profile.contact_phone ?? '',
-      supported_grade_levels: profile.supported_grade_levels,
       timezone: 'Asia/Manila',
       remove_logo: false,
     },
@@ -334,7 +331,17 @@ const locationSummary = computed(() => {
                 Supported grades
               </dt>
               <dd class="mt-2 text-sm font-medium text-slate-800 dark:text-slate-100">
-                Grades {{ profileQuery.data.value.supported_grade_levels.join(', ') }}
+                {{
+                  profileQuery.data.value.supported_grade_levels.length
+                    ? `Grades ${profileQuery.data.value.supported_grade_levels.join(', ')}`
+                    : 'No active grades'
+                }}
+                <RouterLink
+                  v-if="profileQuery.data.value.can_manage"
+                  :to="{ name: 'grade-levels' }"
+                  class="ml-2 text-brand-700 underline dark:text-brand-300"
+                  >Manage grades</RouterLink
+                >
               </dd>
             </div>
             <div class="bg-white p-4 dark:bg-slate-900">
@@ -397,7 +404,7 @@ const locationSummary = computed(() => {
 
     <div
       v-else-if="!profileDataConfigured"
-      class="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900"
+      class="mt-8 rounded-2xl border border-amber-200 bg-amber-50 p-6 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/45 dark:text-amber-100"
     >
       Connect the local backend to manage a school profile.
     </div>
@@ -628,31 +635,6 @@ const locationSummary = computed(() => {
             </div>
           </div>
         </div>
-
-        <fieldset class="border-t border-slate-200 pt-6 dark:border-slate-800">
-          <legend class="text-sm font-normal text-slate-950 dark:text-white">
-            Supported grade levels
-          </legend>
-          <div class="mt-4 grid grid-cols-3 gap-3">
-            <label
-              v-for="grade in [7, 8, 9, 10, 11, 12]"
-              :key="grade"
-              class="form-control-frame flex items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-normal"
-              :aria-invalid="Boolean(errors.supported_grade_levels)"
-              :class="{ 'border-red-500': errors.supported_grade_levels }"
-              ><input
-                v-model="supportedGradeLevels"
-                type="checkbox"
-                :value="grade"
-                class="size-4 rounded border-slate-300 text-brand-700"
-              />
-              Grade {{ grade }}</label
-            >
-          </div>
-          <span v-if="errors.supported_grade_levels" class="form-error">{{
-            errors.supported_grade_levels
-          }}</span>
-        </fieldset>
       </form>
 
       <template #footer>

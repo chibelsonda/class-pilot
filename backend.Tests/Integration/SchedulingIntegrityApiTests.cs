@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using ClassPilot.Api.Data;
 using ClassPilot.Api.Features.AcademicConfiguration.Entities;
+using ClassPilot.Api.Features.Schedules.Entities;
 using ClassPilot.Api.Features.SchedulingInputs.Entities;
 using ClassPilot.Api.Features.Schools.Entities;
 using ClassPilot.Api.Features.Sections.Entities;
@@ -47,6 +48,78 @@ public sealed class SchedulingIntegrityApiTests
         var baseline = await SendAsync(await client.PostAsJsonAsync($"{termPath}/browser-draft", draftRequest));
         var baselineUuid = baseline.GetProperty("version_uuid").GetGuid();
         var baselinePath = $"{schoolPath}/schedule-versions/{baselineUuid}";
+        var legacyDraft = new ScheduleVersion
+        {
+            SchoolId = scenario.Term.SchoolId,
+            AcademicTermId = scenario.Term.Id,
+            VersionNumber = baseline.GetProperty("version_number").GetInt32() + 1,
+            CreatedBy = fixture.TenantBUserId
+        };
+        db.ScheduleVersions.Add(legacyDraft);
+        await db.SaveChangesAsync();
+
+        var versions = await SendAsync(await client.GetAsync($"{termPath}/schedule-versions"));
+        var legacy = Assert.Single(versions.EnumerateArray(),
+            version => version.GetProperty("version_uuid").GetGuid() == legacyDraft.Uuid);
+        Assert.True(legacy.GetProperty("inputs_stale").GetBoolean());
+        Assert.True(legacy.GetProperty("inputs_unverified").GetBoolean());
+        Assert.False(legacy.TryGetProperty("input_revision", out _));
+        Assert.False(legacy.TryGetProperty("id", out _));
+        var current = Assert.Single(versions.EnumerateArray(),
+            version => version.GetProperty("version_uuid").GetGuid() == baselineUuid);
+        Assert.False(current.GetProperty("inputs_stale").GetBoolean());
+        Assert.False(current.GetProperty("inputs_unverified").GetBoolean());
+        using var legacySubmission = await client.PostAsJsonAsync(
+            $"{schoolPath}/schedule-versions/{legacyDraft.Uuid}/workflow",
+            new { action = "submit_review", expected_revision = legacyDraft.Revision });
+        Assert.Equal(HttpStatusCode.Conflict, legacySubmission.StatusCode);
+        Assert.Contains("predates input tracking", await legacySubmission.Content.ReadAsStringAsync());
+
+        var legacyPath = $"{schoolPath}/schedule-versions/{legacyDraft.Uuid}";
+        var validateRequest = new { expected_revision = legacyDraft.Revision };
+        using var failedValidation = await client.PostAsJsonAsync($"{legacyPath}/validate-draft", validateRequest);
+        Assert.Equal(HttpStatusCode.BadRequest, failedValidation.StatusCode);
+        await db.Entry(legacyDraft).ReloadAsync();
+        Assert.Null(legacyDraft.InputRevision);
+        Assert.Equal(validateRequest.expected_revision, legacyDraft.Revision);
+
+        using var otherTenant = factory.CreateClient();
+        otherTenant.DefaultRequestHeaders.Add("X-Test-User-Id", fixture.TenantAUserId.ToString());
+        using var forbiddenValidation = await otherTenant.PostAsJsonAsync($"{legacyPath}/validate-draft", validateRequest);
+        Assert.Equal(HttpStatusCode.Forbidden, forbiddenValidation.StatusCode);
+
+        var originalDraft = await db.ScheduleVersions.AsNoTracking().Include(version => version.Entries)
+            .SingleAsync(version => version.Uuid == baselineUuid);
+        var legacyEntries = originalDraft.Entries.Select(entry => new ScheduleEntry
+        {
+            SchoolId = legacyDraft.SchoolId, ScheduleVersionId = legacyDraft.Id,
+            TeachingAssignmentId = entry.TeachingAssignmentId, RoomId = entry.RoomId,
+            ScheduleTimeSlotId = entry.ScheduleTimeSlotId, MeetingIndex = entry.MeetingIndex,
+            DayOfWeek = entry.DayOfWeek, StartsAtMinute = entry.StartsAtMinute,
+            EndsAtMinute = entry.EndsAtMinute, IsLocked = entry.IsLocked
+        }).ToArray();
+        db.ScheduleEntries.AddRange(legacyEntries);
+        await db.SaveChangesAsync();
+        var legacyEntriesBefore = await SendAsync(await client.GetAsync($"{legacyPath}/entries"));
+        var firstLegacyEntryId = legacyEntries[0].Id;
+        await db.ScheduleResourceBookings.Where(booking => booking.ScheduleEntryId == firstLegacyEntryId
+            && booking.ResourceKind == "room").ExecuteDeleteAsync();
+
+        var validatedDraft = await SendAsync(await client.PostAsJsonAsync($"{legacyPath}/validate-draft", validateRequest));
+        Assert.Equal(legacyDraft.Uuid, validatedDraft.GetProperty("version_uuid").GetGuid());
+        Assert.Equal(validateRequest.expected_revision + 1, validatedDraft.GetProperty("revision").GetInt32());
+        Assert.Equal("draft", validatedDraft.GetProperty("status").GetString());
+        Assert.True(await db.ScheduleResourceBookings.AnyAsync(booking =>
+            booking.ScheduleEntryId == firstLegacyEntryId && booking.ResourceKind == "room"));
+        var legacyEntriesAfter = await SendAsync(await client.GetAsync($"{legacyPath}/entries"));
+        Assert.Equal(legacyEntriesBefore.GetRawText(), legacyEntriesAfter.GetRawText());
+
+        versions = await SendAsync(await client.GetAsync($"{termPath}/schedule-versions"));
+        var verified = Assert.Single(versions.EnumerateArray(),
+            version => version.GetProperty("version_uuid").GetGuid() == legacyDraft.Uuid);
+        Assert.False(verified.GetProperty("inputs_stale").GetBoolean());
+        Assert.False(verified.GetProperty("inputs_unverified").GetBoolean());
+
         var baselineEntries = await SendAsync(await client.GetAsync($"{baselinePath}/entries"));
         var groupEntry = Assert.Single(baselineEntries.EnumerateArray(),
             item => item.GetProperty("assignment_uuid").GetGuid() == scenario.GroupAssignment.Uuid);
@@ -109,6 +182,11 @@ public sealed class SchedulingIntegrityApiTests
 
             scenario.Availability.EndsAtMinute = 570;
             await db.SaveChangesAsync();
+            versions = await SendAsync(await client.GetAsync($"{termPath}/schedule-versions"));
+            var changed = Assert.Single(versions.EnumerateArray(),
+                version => version.GetProperty("version_uuid").GetGuid() == baselineUuid);
+            Assert.True(changed.GetProperty("inputs_stale").GetBoolean());
+            Assert.False(changed.GetProperty("inputs_unverified").GetBoolean());
             using var staleJob = await client.PostAsync($"{jobPath}/finalize", null);
             Assert.Equal(HttpStatusCode.Conflict, staleJob.StatusCode);
             using var staleBrowser = await client.PostAsJsonAsync($"{termPath}/browser-draft",
@@ -159,10 +237,12 @@ public sealed class SchedulingIntegrityApiTests
             SchoolId = schoolId, SchoolYearId = year.Id, AcademicTermId = term.Id, Code = "CROSS",
             Name = "Synthetic cross-section lesson", GroupType = "cross_section"
         };
+        var gradeId = await db.GradeLevels.Where(item => item.SchoolId == schoolId && item.GradeNumber == 7)
+            .Select(item => item.Id).SingleAsync();
         var sections = new[] { "A", "B" }.Select(code => new Section
         {
             SchoolId = schoolId, SchoolYearId = year.Id, Code = code, Name = $"Synthetic Section {code}",
-            GradeLevel = 7, StudentCount = 12
+            GradeLevelId = gradeId, StudentCount = 12
         }).ToArray();
         db.Add(group);
         db.AddRange(sections);

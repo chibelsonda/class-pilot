@@ -36,6 +36,7 @@ export const backendSectionSchema = z.object({
   code: z.string(),
   name: z.string(),
   grade_level: z.number().int(),
+  grade_level_uuid: uuidSchema,
   student_count: z.number().int().nonnegative(),
   is_active: z.boolean(),
 });

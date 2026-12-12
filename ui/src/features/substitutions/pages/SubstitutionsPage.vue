@@ -294,7 +294,7 @@ function typeLabel(type: ScheduleExceptionApiRow['exception_type']): string {
       <div
         class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
       >
-        <ClipboardCheck :size="19" class="text-brand-700" />
+        <ClipboardCheck :size="19" class="text-brand-700 dark:text-brand-300" />
         <p class="mt-4 text-sm text-slate-500">Pending absences</p>
         <p class="mt-1 text-3xl font-extrabold text-slate-950 dark:text-white">
           {{ pendingAbsences.length }}
@@ -303,7 +303,7 @@ function typeLabel(type: ScheduleExceptionApiRow['exception_type']): string {
       <div
         class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
       >
-        <UserRoundCheck :size="19" class="text-brand-700" />
+        <UserRoundCheck :size="19" class="text-brand-700 dark:text-brand-300" />
         <p class="mt-4 text-sm text-slate-500">Open exceptions</p>
         <p class="mt-1 text-3xl font-extrabold text-slate-950 dark:text-white">
           {{ (exceptions.data.value ?? []).filter((item) => item.status === 'pending').length }}
@@ -312,7 +312,7 @@ function typeLabel(type: ScheduleExceptionApiRow['exception_type']): string {
       <div
         class="rounded-2xl border border-slate-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900"
       >
-        <CheckCircle2 :size="19" class="text-brand-700" />
+        <CheckCircle2 :size="19" class="text-brand-700 dark:text-brand-300" />
         <p class="mt-4 text-sm text-slate-500">Approved exceptions</p>
         <p class="mt-1 text-3xl font-extrabold text-slate-950 dark:text-white">
           {{ (exceptions.data.value ?? []).filter((item) => item.status === 'approved').length }}
@@ -544,8 +544,10 @@ function typeLabel(type: ScheduleExceptionApiRow['exception_type']): string {
               :value="entry.entry_uuid"
               :disabled="Boolean(entry.open_exception_uuid)"
             >
-              {{ formatMinuteOfDay(entry.starts_at_minute) }} · {{ entry.subject_code }} ·
-              {{ entry.target_name }} · {{ entry.teacher_name
+              {{ formatMinuteOfDay(entry.starts_at_minute) }}–{{
+                formatMinuteOfDay(entry.ends_at_minute)
+              }}
+              · {{ entry.subject_code }} · {{ entry.target_name }} · {{ entry.teacher_name
               }}{{ entry.open_exception_uuid ? ' (already has an exception)' : '' }}
             </option></select
           ><span v-if="exceptionForm.errors.value.entry_uuid" class="form-error">{{

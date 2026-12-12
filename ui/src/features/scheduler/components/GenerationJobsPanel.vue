@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, ref } from 'vue';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useRouter } from 'vue-router';
 import { useForm } from 'vee-validate';
+import { LoaderCircle } from 'lucide-vue-next';
 import { getSchoolSubscription } from '@/features/subscriptions/services/subscriptionsService';
 import AppAlert from '@/shared/components/feedback/AppAlert.vue';
 import FormDrawer from '@/shared/components/forms/FormDrawer.vue';
@@ -17,6 +18,7 @@ import {
 import { toTypedSchema } from '@/shared/lib/zodVeeValidate';
 import { generationSettingsSchema, type GenerationSettings } from '../schemas/generation';
 import type { BackendSchedulingJob } from '../schemas/backendGenerationJobs';
+import GenerationRunDetails from './GenerationRunDetails.vue';
 import {
   cancelGenerationJob,
   enqueueGenerationJob,
@@ -35,7 +37,8 @@ const router = useRouter();
 const queryClient = useQueryClient();
 const settingsOpen = ref(false);
 const actionError = ref('');
-const pending = ref(false);
+const pendingAction = ref<'queue' | 'open' | 'cancel' | null>(null);
+const pending = computed(() => pendingAction.value !== null);
 let active = true;
 onBeforeUnmount(() => {
   active = false;
@@ -61,8 +64,13 @@ const jobs = useQuery({
 const activeJob = computed(() =>
   jobs.data.value?.find((job) => ['queued', 'leased', 'result_ready'].includes(job.status)),
 );
+const displayedJob = computed(
+  () => activeJob.value ?? (pendingAction.value === 'queue' ? undefined : jobs.data.value?.[0]),
+);
 const jobHistory = computed(() =>
-  (jobs.data.value ?? []).filter((job) => job.job_uuid !== activeJob.value?.job_uuid).slice(0, 10),
+  (jobs.data.value ?? [])
+    .filter((job) => job.job_uuid !== displayedJob.value?.job_uuid)
+    .slice(0, 10),
 );
 const canQueue = computed(
   () =>
@@ -85,7 +93,7 @@ const versions = useQuery({
 });
 const standardSettings: GenerationSettings = {
   seed: 2026,
-  time_limit_ms: 15_000,
+  time_limit_ms: 30_000,
   base_schedule_version_uuid: null,
   regeneration_scope: 'full',
   scope_resource_uuid: null,
@@ -126,6 +134,33 @@ const labels: Record<BackendSchedulingJob['status'], string> = {
   cancelled: 'Cancelled',
   failed: 'Failed',
 };
+const descriptions: Partial<Record<BackendSchedulingJob['status'], string>> = {
+  queued: 'Waiting for a scheduling worker to pick up this run.',
+  leased: 'Searching for a complete timetable that meets the scheduling constraints.',
+  result_ready: 'Open the draft to save it and review the timetable.',
+  infeasible: 'The solver found no complete timetable that meets the current constraints.',
+  timed_out: 'The solver reached its time limit before finding a complete timetable.',
+};
+const statusLabel = computed(() => {
+  const job = displayedJob.value;
+  if (!job) return 'Submitting generation request…';
+  if (activeJob.value && job.cancel_requested_at) return 'Cancellation requested';
+  if (activeJob.value && job.inputs_stale) return 'Scheduling inputs changed';
+  return labels[job.status];
+});
+const statusDescription = computed(() => {
+  const job = displayedJob.value;
+  if (!job) return undefined;
+  if (activeJob.value && job.cancel_requested_at) return 'Waiting for the worker to stop this run.';
+  if (activeJob.value && job.inputs_stale) return 'Cancel this run and generate again.';
+  return descriptions[job.status];
+});
+const showSpinner = computed(
+  () =>
+    pendingAction.value === 'queue' ||
+    activeJob.value?.status === 'queued' ||
+    activeJob.value?.status === 'leased',
+);
 const fieldClass =
   'mt-1 block w-full rounded-md border border-slate-400 bg-transparent p-2 text-sm focus-visible:outline focus-visible:outline-2 disabled:opacity-60';
 
@@ -136,7 +171,7 @@ function baselineChanged(): void {
 
 async function queue(settings: GenerationSettings, advanced: boolean): Promise<void> {
   if (!canQueue.value || (advanced && !hasAdvanced.value)) return;
-  pending.value = true;
+  pendingAction.value = 'queue';
   actionError.value = '';
   const serialized = JSON.stringify({ settings, advanced });
   if (pendingRequest?.settings !== serialized) {
@@ -153,7 +188,7 @@ async function queue(settings: GenerationSettings, advanced: boolean): Promise<v
   } catch (error) {
     actionError.value = error instanceof Error ? error.message : 'The draft could not be queued.';
   } finally {
-    pending.value = false;
+    pendingAction.value = null;
   }
 }
 
@@ -170,7 +205,7 @@ const queueAdvanced = form.handleSubmit((settings) =>
 
 async function changeJob(job: BackendSchedulingJob, action: 'open' | 'cancel'): Promise<void> {
   if (pending.value) return;
-  pending.value = true;
+  pendingAction.value = action;
   actionError.value = '';
   try {
     if (action === 'cancel') {
@@ -190,7 +225,7 @@ async function changeJob(job: BackendSchedulingJob, action: 'open' | 'cancel'): 
   } catch (error) {
     actionError.value = error instanceof Error ? error.message : 'The job could not be updated.';
   } finally {
-    pending.value = false;
+    pendingAction.value = null;
   }
 }
 </script>
@@ -230,34 +265,57 @@ async function changeJob(job: BackendSchedulingJob, action: 'open' | 'cancel'): 
         >
       </AppAlert>
       <div
-        v-if="activeJob"
-        class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-3 dark:bg-slate-800"
+        v-if="displayedJob || pendingAction === 'queue'"
+        class="mt-4 rounded-lg bg-slate-50 p-4 dark:bg-slate-800"
       >
-        <p role="status" class="text-sm">
-          {{
-            activeJob.cancel_requested_at
-              ? 'Cancellation requested'
-              : activeJob.inputs_stale
-                ? 'Inputs changed. Cancel this run and generate again.'
-                : labels[activeJob.status]
-          }}
-        </p>
-        <div class="flex gap-2">
-          <BaseButton
-            v-if="activeJob.status === 'result_ready' && !activeJob.inputs_stale"
-            size="sm"
-            :disabled="pending"
-            @click="changeJob(activeJob, 'open')"
-            >Open draft</BaseButton
-          >
-          <BaseButton
-            size="sm"
-            variant="secondary"
-            :disabled="pending || Boolean(activeJob.cancel_requested_at)"
-            @click="changeJob(activeJob, 'cancel')"
-            >Cancel job</BaseButton
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <p role="status" class="flex items-center gap-2 text-sm font-semibold">
+              <LoaderCircle
+                v-if="showSpinner"
+                :size="20"
+                class="shrink-0 animate-spin text-brand-700 motion-reduce:animate-none dark:text-brand-300"
+                aria-hidden="true"
+              />
+              {{ statusLabel }}
+            </p>
+            <p v-if="statusDescription" class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+              {{ statusDescription }}
+            </p>
+          </div>
+          <div v-if="activeJob" class="flex flex-wrap gap-2">
+            <BaseButton
+              v-if="activeJob.status === 'result_ready' && !activeJob.inputs_stale"
+              size="sm"
+              :disabled="pending"
+              @click="changeJob(activeJob, 'open')"
+              >{{ pendingAction === 'open' ? 'Saving draft…' : 'Open draft' }}</BaseButton
+            >
+            <BaseButton
+              size="sm"
+              variant="secondary"
+              :disabled="pending || Boolean(activeJob.cancel_requested_at)"
+              @click="changeJob(activeJob, 'cancel')"
+              >Cancel job</BaseButton
+            >
+          </div>
+          <RouterLink
+            v-else-if="displayedJob?.schedule_version_uuid"
+            :to="{ name: 'timetable', query: { version: displayedJob.schedule_version_uuid } }"
+            class="text-sm text-brand-700 underline dark:text-brand-300"
+            >Open timetable</RouterLink
           >
         </div>
+        <p
+          v-if="displayedJob && !activeJob"
+          class="mt-1 text-sm text-slate-600 dark:text-slate-300"
+        >
+          Requested
+          <time :datetime="displayedJob.requested_at">{{
+            new Date(displayedJob.requested_at).toLocaleString()
+          }}</time>
+        </p>
+        <GenerationRunDetails v-if="displayedJob" :job="displayedJob" />
       </div>
       <AppAlert v-if="actionError && !settingsOpen" tone="danger" class="mt-3">{{
         actionError

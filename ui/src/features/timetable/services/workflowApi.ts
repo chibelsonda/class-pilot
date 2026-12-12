@@ -53,6 +53,19 @@ const editOptionsResponseSchema = z.object({
   data: backendScheduleEditOptionsSchema,
 });
 
+export async function validateScheduleDraft(input: {
+  schoolUuid: string;
+  scheduleVersionUuid: string;
+  expectedRevision: number;
+}): Promise<BackendScheduleWorkflow> {
+  const response = await requestApi(
+    `/schools/${input.schoolUuid}/schedule-versions/${input.scheduleVersionUuid}/validate-draft`,
+    workflowResponseSchema,
+    { method: 'POST', ...jsonRequest({ expected_revision: input.expectedRevision }) },
+  );
+  return response.data;
+}
+
 function jsonRequest(body: object): RequestInit {
   return { headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }

@@ -23,10 +23,8 @@ describe('school profile schema', () => {
     expect(schoolProfileSchema.safeParse(validProfile).success).toBe(true);
   });
 
-  it('requires at least one supported grade level', () => {
-    expect(
-      schoolProfileSchema.safeParse({ ...validProfile, supported_grade_levels: [] }).success,
-    ).toBe(false);
+  it('leaves supported grades out of the profile update form', () => {
+    expect(schoolProfileSchema.parse(validProfile)).not.toHaveProperty('supported_grade_levels');
   });
 
   it('normalizes omitted nullable fields from the backend to null', () => {
@@ -34,7 +32,7 @@ describe('school profile schema', () => {
       school_uuid: '10000000-0000-4000-8000-000000000001',
       name: 'Rizal National High School',
       school_type: 'public_secondary',
-      supported_grade_levels: [7, 8, 9, 10, 11, 12],
+      supported_grade_levels: [],
       timezone: 'Asia/Manila',
       status: 'active',
       can_manage: true,
@@ -50,6 +48,7 @@ describe('school profile schema', () => {
       contact_email: null,
       contact_phone: null,
       logo_asset_uuid: null,
+      supported_grade_levels: [],
     });
   });
 

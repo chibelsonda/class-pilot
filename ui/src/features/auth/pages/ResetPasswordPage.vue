@@ -177,7 +177,7 @@ async function submit(values: Record<string, unknown>): Promise<void> {
         <div class="mt-6 text-sm">
           <RouterLink
             to="/auth"
-            class="font-semibold text-brand-700 hover:text-brand-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-brand-400"
+            class="font-semibold text-brand-700 hover:text-brand-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-brand-400 dark:hover:text-brand-300"
           >
             Back to sign in
           </RouterLink>

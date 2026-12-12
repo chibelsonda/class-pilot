@@ -53,7 +53,12 @@ public sealed class ImportsService(AppDbContext dbContext)
     {
         var access = await RequireAccessAsync(user, schoolUuid, true, cancellationToken);
         var rows = request.Rows;
-        var errors = await ValidateRowsAsync(access.SchoolId, request, rows, cancellationToken);
+        var gradeIds = request.ResourceType == "sections"
+            ? await dbContext.GradeLevels.AsNoTracking()
+                .Where(grade => grade.SchoolId == access.SchoolId && grade.IsActive && grade.ArchivedAt == null)
+                .ToDictionaryAsync(grade => grade.GradeNumber, grade => grade.Id, cancellationToken)
+            : new Dictionary<short, long>();
+        var errors = await ValidateRowsAsync(access.SchoolId, request, rows, gradeIds, cancellationToken);
         var now = DateTime.UtcNow;
         var job = new ImportJob
         {
@@ -84,7 +89,7 @@ public sealed class ImportsService(AppDbContext dbContext)
         dbContext.ImportJobs.Add(job);
         if (errors.Count == 0)
         {
-            await ApplyRowsAsync(access.SchoolId, job.SchoolYearId, request.ResourceType, rows, now, cancellationToken);
+            await ApplyRowsAsync(access.SchoolId, job.SchoolYearId, request.ResourceType, rows, gradeIds, now, cancellationToken);
         }
         await dbContext.SaveChangesAsync(cancellationToken);
         return new(job.Uuid, job.Status, job.RowCount, job.ImportedCount, job.ErrorCount,
@@ -94,6 +99,7 @@ public sealed class ImportsService(AppDbContext dbContext)
     private async Task<List<ImportValidationError>> ValidateRowsAsync(
         long schoolId, ImportSchoolDataRequest request,
         IReadOnlyList<IReadOnlyDictionary<string, string>> rows,
+        IReadOnlyDictionary<short, long> gradeIds,
         CancellationToken cancellationToken)
     {
         var errors = new List<ImportValidationError>();
@@ -122,6 +128,8 @@ public sealed class ImportsService(AppDbContext dbContext)
                     if (string.IsNullOrWhiteSpace(Get(row, "name"))) field("name", "Section name is required");
                     if (!short.TryParse(Get(row, "grade_level"), out var grade) || grade is < 7 or > 12)
                         field("grade_level", "Grade level must be from 7 to 12");
+                    else if (!gradeIds.ContainsKey(grade))
+                        field("grade_level", $"Grade {grade} must be active in this school's Grade Levels catalog");
                     if (!int.TryParse(Get(row, "student_count"), out var students) || students is < 0 or > 500)
                         field("student_count", "Student count must be from 0 to 500");
                     break;
@@ -148,7 +156,7 @@ public sealed class ImportsService(AppDbContext dbContext)
     }
 
     private async Task ApplyRowsAsync(long schoolId, long? schoolYearId, string resourceType,
-        IReadOnlyList<IReadOnlyDictionary<string, string>> rows, DateTime now,
+        IReadOnlyList<IReadOnlyDictionary<string, string>> rows, IReadOnlyDictionary<short, long> gradeIds, DateTime now,
         CancellationToken cancellationToken)
     {
         foreach (var row in rows)
@@ -172,10 +180,24 @@ public sealed class ImportsService(AppDbContext dbContext)
                     break;
                 case "sections":
                     var sectionCode = Clean(Get(row, "code"));
-                    var grade = short.Parse(Get(row, "grade_level"));
-                    var section = await dbContext.Sections.FirstOrDefaultAsync(item => item.SchoolId == schoolId && item.SchoolYearId == schoolYearId && ((sectionCode != null && item.Code == sectionCode) || (sectionCode == null && item.Name.ToLower() == Get(row, "name").Trim().ToLower() && item.GradeLevel == grade)), cancellationToken);
-                    if (section is null) dbContext.Sections.Add(new Section { SchoolId = schoolId, SchoolYearId = schoolYearId!.Value, Code = sectionCode ?? string.Empty, Name = Get(row, "name").Trim(), GradeLevel = grade, StudentCount = int.Parse(Get(row, "student_count")), CreatedAt = now, UpdatedAt = now });
-                    else { section.Code = sectionCode ?? section.Code; section.Name = Get(row, "name").Trim(); section.GradeLevel = grade; section.StudentCount = int.Parse(Get(row, "student_count")); section.IsActive = true; section.UpdatedAt = now; }
+                    var gradeId = gradeIds[short.Parse(Get(row, "grade_level"))];
+                    var sectionName = Get(row, "name").Trim();
+                    var section = await dbContext.Sections.FirstOrDefaultAsync(item =>
+                        item.SchoolId == schoolId && item.SchoolYearId == schoolYearId
+                        && (sectionCode != null ? item.Code == sectionCode
+                            : item.Name.ToLower() == sectionName.ToLower() && item.GradeLevelId == gradeId),
+                        cancellationToken);
+                    if (section is null)
+                    {
+                        section = new Section { SchoolId = schoolId, SchoolYearId = schoolYearId!.Value, CreatedAt = now };
+                        dbContext.Sections.Add(section);
+                    }
+                    section.Code = sectionCode ?? section.Code;
+                    section.Name = sectionName;
+                    section.GradeLevelId = gradeId;
+                    section.StudentCount = int.Parse(Get(row, "student_count"));
+                    section.IsActive = true;
+                    section.UpdatedAt = now;
                     break;
                 case "rooms":
                     var roomCode = Get(row, "code").Trim().ToUpperInvariant();

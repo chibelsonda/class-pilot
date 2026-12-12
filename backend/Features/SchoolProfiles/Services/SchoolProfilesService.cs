@@ -35,7 +35,8 @@ public sealed class SchoolProfilesService(AppDbContext dbContext)
                 school.ContactEmail,
                 school.ContactPhone,
                 school.LogoAssetUuid,
-                school.SupportedGradeLevels,
+                school.GradeLevels.Where(grade => grade.IsActive && grade.ArchivedAt == null)
+                    .OrderBy(grade => grade.GradeNumber).Select(grade => grade.GradeNumber).ToArray(),
                 school.Timezone,
                 school.Status,
                 school.Memberships.Any(membership =>
@@ -69,12 +70,6 @@ public sealed class SchoolProfilesService(AppDbContext dbContext)
             throw new AppException("School name must be between 2 and 200 characters.");
         }
 
-        if (request.SupportedGradeLevels.Length == 0
-            || request.SupportedGradeLevels.Any(level => level is < 7 or > 12))
-        {
-            throw new AppException("Supported grade levels must be between 7 and 12.");
-        }
-
         school.Name = name;
         school.SchoolCode = Normalize(request.SchoolCode)?.ToUpperInvariant();
         school.SchoolType = request.SchoolType;
@@ -85,7 +80,6 @@ public sealed class SchoolProfilesService(AppDbContext dbContext)
         school.SchoolHeadName = Normalize(request.SchoolHeadName);
         school.ContactEmail = Normalize(request.ContactEmail)?.ToLowerInvariant();
         school.ContactPhone = Normalize(request.ContactPhone);
-        school.SupportedGradeLevels = request.SupportedGradeLevels.Distinct().Order().ToArray();
         school.Timezone = request.Timezone;
         school.UpdatedAt = DateTime.UtcNow;
 

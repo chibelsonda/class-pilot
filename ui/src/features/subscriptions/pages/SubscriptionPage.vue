@@ -297,7 +297,11 @@ async function cancelRequest(requestUuid: string): Promise<void> {
           </p>
           <ul class="mt-4 space-y-2 text-sm text-slate-600 dark:text-slate-300">
             <li v-for="(entitlement, key) in plan.entitlements" :key="key" class="flex gap-2">
-              <Check v-if="entitlement.enabled" :size="16" class="mt-0.5 shrink-0 text-brand-600" />
+              <Check
+                v-if="entitlement.enabled"
+                :size="16"
+                class="mt-0.5 shrink-0 text-brand-600 dark:text-brand-300"
+              />
               <X v-else :size="16" class="mt-0.5 shrink-0 text-slate-400" />
               <span>
                 {{ String(key).replaceAll('_', ' ')

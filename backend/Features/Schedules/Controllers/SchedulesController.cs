@@ -97,4 +97,16 @@ public sealed class SchedulesController(SchedulesService schedulesService) : Bas
         return OkResponse(await schedulesService.TransitionAsync(
             RequireAuthenticatedUser(), schoolUuid, scheduleVersionUuid, request, cancellationToken));
     }
+
+    [HttpPost("schedule-versions/{scheduleVersionUuid:guid}/validate-draft")]
+    public async Task<IActionResult> ValidateDraft(
+        Guid schoolUuid, Guid scheduleVersionUuid,
+        [FromBody] ValidateScheduleDraftRequest request,
+        [FromServices] IValidator<ValidateScheduleDraftRequest> validator,
+        CancellationToken cancellationToken = default)
+    {
+        await validator.ValidateWithCustomExceptionAsync(request, cancellationToken);
+        return OkResponse(await schedulesService.ValidateDraftAsync(
+            RequireAuthenticatedUser(), schoolUuid, scheduleVersionUuid, request, cancellationToken));
+    }
 }

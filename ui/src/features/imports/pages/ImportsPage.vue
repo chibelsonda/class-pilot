@@ -328,7 +328,7 @@ const activeErrors = computed(() =>
           ><input
             type="file"
             accept=".csv,text/csv"
-            class="form-input file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-bold"
+            class="form-input file:mr-3 file:rounded-md file:border-0 file:bg-slate-100 file:px-3 file:py-1.5 file:text-xs file:font-bold dark:file:bg-slate-800 dark:file:text-slate-200"
             :aria-invalid="Boolean(fileError)"
             @change="selectFile"
           /><span v-if="fileError" class="form-error">{{ fileError }}</span></label
@@ -337,7 +337,8 @@ const activeErrors = computed(() =>
         <div v-if="parsed" class="space-y-4">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white">
-              <FileCheck2 :size="18" class="text-brand-700" /> {{ parsed.rows.length }} rows parsed
+              <FileCheck2 :size="18" class="text-brand-700 dark:text-brand-300" />
+              {{ parsed.rows.length }} rows parsed
             </div>
             <StatusBadge :tone="activeErrors.length ? 'danger' : 'success'">{{
               activeErrors.length ? `${activeErrors.length} errors` : 'Ready'

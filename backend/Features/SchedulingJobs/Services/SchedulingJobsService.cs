@@ -37,7 +37,7 @@ public sealed class SchedulingJobsService(
             .OrderByDescending(job => job.CreatedAt)
             .Select(job => new
             {
-                job.Uuid, job.Status, job.SolverKind, job.Seed, job.TimeLimitMs, job.RegenerationScope,
+                job.Uuid, job.Status, job.SolverKind, job.Seed, job.TimeLimitMs, job.ExpectedMeetingCount, job.RegenerationScope,
                 job.AttemptCount, job.FailureCode, job.ResultMetrics, job.CancelRequestedAt,
                 job.StartedAt, job.CompletedAt, job.CreatedAt, job.InputRevision,
                 BaselineUuid = job.BaselineScheduleVersion == null ? (Guid?)null : job.BaselineScheduleVersion.Uuid,
@@ -50,7 +50,7 @@ public sealed class SchedulingJobsService(
                         .Select(item => (Guid?)item.Uuid).FirstOrDefault()
             }).ToListAsync(cancellationToken);
         return jobs.Select(item => new SchedulingJobResponse(
-            item.Uuid, item.Status, item.SolverKind, item.Seed, item.TimeLimitMs,
+            item.Uuid, item.Status, item.SolverKind, item.Seed, item.TimeLimitMs, item.ExpectedMeetingCount,
             item.RegenerationScope, item.BaselineUuid, item.ScopeUuid, item.AttemptCount,
             item.FailureCode, item.VersionUuid, ParseJson(item.ResultMetrics),
             ToNullableDateTimeOffset(item.CancelRequestedAt), ToNullableDateTimeOffset(item.StartedAt),

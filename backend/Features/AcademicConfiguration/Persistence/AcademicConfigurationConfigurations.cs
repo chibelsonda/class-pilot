@@ -8,7 +8,8 @@ public sealed class GradeLevelConfiguration : IEntityTypeConfiguration<GradeLeve
 {
     public void Configure(EntityTypeBuilder<GradeLevel> builder)
     {
-        builder.ToTable("grade_levels", "app");
+        builder.ToTable("grade_levels", "app", table =>
+            table.HasCheckConstraint("ck_grade_levels_grade_number", "grade_number BETWEEN 7 AND 12"));
         builder.HasKey(item => item.Id);
         builder.Property(item => item.Id).HasColumnName("id").UseIdentityAlwaysColumn();
         builder.Property(item => item.Uuid).HasColumnName("uuid").HasDefaultValueSql("gen_random_uuid()");
@@ -23,6 +24,9 @@ public sealed class GradeLevelConfiguration : IEntityTypeConfiguration<GradeLeve
         builder.HasIndex(item => item.Uuid).IsUnique();
         builder.HasIndex(item => new { item.SchoolId, item.GradeNumber }).IsUnique();
         builder.HasAlternateKey(item => new { item.SchoolId, item.Id });
+        builder.HasOne(item => item.School).WithMany(school => school.GradeLevels)
+            .HasForeignKey(item => item.SchoolId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 

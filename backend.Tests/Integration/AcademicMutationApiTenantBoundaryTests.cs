@@ -512,6 +512,102 @@ public sealed class AcademicMutationApiTenantBoundaryTests
     }
 
     [RequiresSchoolsTenantFixtureFact]
+    public async Task Sections_and_imports_use_the_school_grade_catalog()
+    {
+        var fixture = TenantFixture.Load();
+        const string schoolYearUuid = "10000000-0000-4000-8000-000000000002";
+        await using var factory = new ApiFactory();
+        using var client = factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Test-User-Id", fixture.TenantAUserId.ToString());
+        using var otherClient = factory.CreateClient();
+        otherClient.DefaultRequestHeaders.Add("X-Test-User-Id", fixture.TenantBUserId.ToString());
+
+        var schoolPath = $"/api/v1/schools/{fixture.TenantASchoolUuid}";
+        var gradePath = $"{schoolPath}/grade-levels";
+        using var gradesResponse = await client.GetAsync(gradePath);
+        Assert.Equal(HttpStatusCode.OK, gradesResponse.StatusCode);
+        using var grades = await ParseAsync(gradesResponse);
+        var grade = Assert.Single(grades.RootElement.GetProperty("data").EnumerateArray(),
+            item => item.GetProperty("grade_number").GetInt32() == 12);
+        var gradeUuid = grade.GetProperty("uuid").GetGuid();
+        var label = grade.GetProperty("label").GetString();
+        using var otherGradesResponse = await otherClient.GetAsync($"/api/v1/schools/{fixture.TenantBSchoolUuid}/grade-levels");
+        using var otherGrades = await ParseAsync(otherGradesResponse);
+        var otherGradeUuid = Assert.Single(otherGrades.RootElement.GetProperty("data").EnumerateArray(),
+            item => item.GetProperty("grade_number").GetInt32() == 12).GetProperty("uuid").GetGuid();
+
+        var suffix = Guid.NewGuid().ToString("N")[..8];
+        var sectionRequest = new
+        {
+            school_year_uuid = schoolYearUuid, code = $"12-{suffix}", name = $"Test Section {suffix}",
+            grade_level_uuid = gradeUuid, student_count = 20
+        };
+        using var wrongSchool = await client.PostAsJsonAsync($"{schoolPath}/sections",
+            sectionRequest with { grade_level_uuid = otherGradeUuid });
+        Assert.Equal(HttpStatusCode.BadRequest, wrongSchool.StatusCode);
+
+        using var created = await client.PostAsJsonAsync($"{schoolPath}/sections", sectionRequest);
+        Assert.Equal(HttpStatusCode.OK, created.StatusCode);
+        using var createdJson = await ParseAsync(created);
+        var section = createdJson.RootElement.GetProperty("data");
+        var sectionUuid = section.GetProperty("uuid").GetGuid();
+        Assert.Equal(gradeUuid, section.GetProperty("grade_level_uuid").GetGuid());
+        Assert.Equal(12, section.GetProperty("grade_level").GetInt32());
+        Assert.False(section.TryGetProperty("grade_level_id", out _));
+
+        using var renumbered = await client.PutAsJsonAsync(gradePath,
+            new { grade_level_uuid = gradeUuid, grade_number = 11, label, stage = "senior_high" });
+        Assert.Equal(HttpStatusCode.BadRequest, renumbered.StatusCode);
+
+        using var archived = await client.DeleteAsync($"{gradePath}/{gradeUuid}");
+        Assert.Equal(HttpStatusCode.OK, archived.StatusCode);
+        try
+        {
+            using var blocked = await client.PostAsJsonAsync($"{schoolPath}/sections",
+                sectionRequest with { code = $"ARCH-{suffix}", name = $"Archived Grade Section {suffix}" });
+            Assert.Equal(HttpStatusCode.BadRequest, blocked.StatusCode);
+
+            using var historical = await client.PutAsJsonAsync($"{schoolPath}/sections/{sectionUuid}",
+                sectionRequest with { student_count = 21 });
+            Assert.Equal(HttpStatusCode.OK, historical.StatusCode);
+            using var historicalJson = await ParseAsync(historical);
+            Assert.Equal(gradeUuid, historicalJson.RootElement.GetProperty("data").GetProperty("grade_level_uuid").GetGuid());
+
+            using var profileResponse = await client.GetAsync($"{schoolPath}/profile");
+            using var profile = await ParseAsync(profileResponse);
+            Assert.DoesNotContain(12, profile.RootElement.GetProperty("data").GetProperty("supported_grade_levels")
+                .EnumerateArray().Select(item => item.GetInt32()));
+
+            var row = new Dictionary<string, string>
+            {
+                ["code"] = $"CSV-{suffix}", ["name"] = $"Imported Section {suffix}",
+                ["grade_level"] = "12", ["student_count"] = "18"
+            };
+            var importRequest = new
+            {
+                school_year_uuid = schoolYearUuid, resource_type = "sections", file_name = "grades.csv", rows = new[] { row }
+            };
+            using var failed = await client.PostAsJsonAsync($"{schoolPath}/imports", importRequest);
+            using var failedJson = await ParseAsync(failed);
+            var errors = failedJson.RootElement.GetProperty("data").GetProperty("errors");
+            Assert.Equal("grade_level", Assert.Single(errors.EnumerateArray()).GetProperty("field_name").GetString());
+
+            row["grade_level"] = "11";
+            using var imported = await client.PostAsJsonAsync($"{schoolPath}/imports", importRequest);
+            using var importedJson = await ParseAsync(imported);
+            Assert.Equal(1, importedJson.RootElement.GetProperty("data").GetProperty("imported_count").GetInt32());
+        }
+        finally
+        {
+            using var restored = await client.PutAsJsonAsync(gradePath,
+                new { grade_number = 12, label, stage = "senior_high" });
+            Assert.Equal(HttpStatusCode.OK, restored.StatusCode);
+            using var restoredJson = await ParseAsync(restored);
+            Assert.Equal(gradeUuid, restoredJson.RootElement.GetProperty("data").GetProperty("uuid").GetGuid());
+        }
+    }
+
+    [RequiresSchoolsTenantFixtureFact]
     public async Task Notification_routes_stay_inside_the_authenticated_school()
     {
         var fixture = TenantFixture.Load();
@@ -582,7 +678,6 @@ public sealed class AcademicMutationApiTenantBoundaryTests
                 school_head_name = (string?)null,
                 contact_email = (string?)null,
                 contact_phone = (string?)null,
-                supported_grade_levels = new short[] { 7, 8, 9, 10, 11, 12 },
                 timezone = "Asia/Manila"
             });
         Assert.Equal(HttpStatusCode.OK, saveResponse.StatusCode);

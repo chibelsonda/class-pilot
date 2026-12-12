@@ -33,6 +33,7 @@ describe('backend resource API', () => {
   });
 
   it('uses UUID routes and JSON bodies for section mutations', async () => {
+    const gradeUuid = '30000000-0000-4000-8000-000000000001';
     mocks.requestApi.mockResolvedValue({
       success: true,
       data: {
@@ -42,6 +43,7 @@ describe('backend resource API', () => {
         code: 'GRADE-7-A',
         name: 'Grade 7 - A',
         grade_level: 7,
+        grade_level_uuid: gradeUuid,
         student_count: 40,
         is_active: true,
       },
@@ -53,7 +55,7 @@ describe('backend resource API', () => {
       schoolYearUuid: '10000000-0000-4000-8000-000000000002',
       code: 'GRADE-7-A',
       name: 'Grade 7 - A',
-      gradeLevel: 7,
+      gradeLevelUuid: gradeUuid,
       studentCount: 40,
     });
 
@@ -70,7 +72,7 @@ describe('backend resource API', () => {
           school_year_uuid: '10000000-0000-4000-8000-000000000002',
           code: 'GRADE-7-A',
           name: 'Grade 7 - A',
-          grade_level: 7,
+          grade_level_uuid: gradeUuid,
           student_count: 40,
         }),
       }),

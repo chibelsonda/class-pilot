@@ -53,7 +53,7 @@ export interface SectionSaveInput {
   schoolYearUuid: string;
   code: string;
   name: string;
-  gradeLevel: number;
+  gradeLevelUuid: string;
   studentCount: number;
 }
 
@@ -174,13 +174,14 @@ export async function saveResource(
   }
   if (values.kind === 'sections') {
     if (!schoolYearUuid) throw new Error('Select an active school year before saving a section.');
+    if (!values.grade_level_uuid) throw new Error('Select a grade level.');
     return resourcesApi.saveSection({
       schoolUuid,
       resourceUuid,
       schoolYearUuid,
       code,
       name: values.name,
-      gradeLevel: values.grade_level,
+      gradeLevelUuid: values.grade_level_uuid,
       studentCount: values.student_count,
     });
   }
@@ -202,7 +203,7 @@ export async function saveDepartment(input: DepartmentSaveInput): Promise<Depart
     department_uuid: null,
     required_room_type: '',
     color: DEFAULT_SUBJECT_COLOR,
-    grade_level: 7,
+    grade_level_uuid: null,
     student_count: 0,
     room_type: '',
     capacity: 40,
@@ -220,7 +221,7 @@ export async function saveSubject(input: SubjectSaveInput): Promise<SubjectApiRo
     department_uuid: input.departmentUuid,
     required_room_type: input.requiredRoomType ?? '',
     color: input.color,
-    grade_level: 7,
+    grade_level_uuid: null,
     student_count: 0,
     room_type: '',
     capacity: 40,
@@ -237,7 +238,7 @@ export async function saveSection(input: SectionSaveInput): Promise<SectionApiRo
     department_uuid: null,
     required_room_type: '',
     color: DEFAULT_SUBJECT_COLOR,
-    grade_level: input.gradeLevel,
+    grade_level_uuid: input.gradeLevelUuid,
     student_count: input.studentCount,
     room_type: '',
     capacity: 40,
@@ -254,7 +255,7 @@ export async function saveRoom(input: RoomSaveInput): Promise<RoomApiRow> {
     department_uuid: null,
     required_room_type: '',
     color: DEFAULT_SUBJECT_COLOR,
-    grade_level: 7,
+    grade_level_uuid: null,
     student_count: 0,
     room_type: input.roomType,
     capacity: input.capacity,

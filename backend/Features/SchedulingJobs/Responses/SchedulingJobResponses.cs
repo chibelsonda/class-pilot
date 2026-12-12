@@ -11,6 +11,7 @@ public sealed record SchedulingJobResponse(
     string SolverKind,
     int Seed,
     int TimeLimitMs,
+    int ExpectedMeetingCount,
     string RegenerationScope,
     Guid? BaselineScheduleVersionUuid,
     Guid? ScopeResourceUuid,

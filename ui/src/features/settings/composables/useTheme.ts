@@ -1,10 +1,10 @@
-import { useDark, useToggle } from '@vueuse/core';
+import { createSharedComposable, useDark, useToggle } from '@vueuse/core';
 
-export function useTheme() {
+export const useTheme = createSharedComposable(() => {
   const isDark = useDark({
     storageKey: 'classpilot-theme',
     initialValue: 'light',
   });
   const toggleTheme = useToggle(isDark);
   return { isDark, toggleTheme };
-}
+});

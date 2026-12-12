@@ -38,6 +38,59 @@ function mountGrid() {
 }
 
 describe('TimetableTimelineGrid', () => {
+  it.each([true, false])(
+    'aligns mixed meeting durations with the time axis (compact: %s)',
+    async (compact) => {
+      const wrapper = mountGrid();
+      await wrapper.setProps({
+        days: [
+          { value: 1, label: 'Monday' },
+          { value: 2, label: 'Tuesday' },
+        ],
+        compact,
+        entries: [
+          { ...entry, starts_at_minute: 840, ends_at_minute: 885 },
+          {
+            ...entry,
+            entry_uuid: '10000000-0000-4000-8000-000000000002',
+            day_of_week: 2,
+            starts_at_minute: 840,
+            ends_at_minute: 900,
+          },
+          {
+            ...entry,
+            entry_uuid: '10000000-0000-4000-8000-000000000003',
+            day_of_week: 2,
+            starts_at_minute: 900,
+            ends_at_minute: 945,
+          },
+        ],
+      });
+
+      const timeOffset = (time: string): number => {
+        const label = wrapper
+          .findAll<HTMLElement>('.timetable-timeline-label')
+          .find((item) => item.text() === time);
+        if (!label) throw new Error(`Time label ${time} not found`);
+        return Number.parseFloat(label.element.style.top);
+      };
+      const mondayCard = wrapper.get<HTMLElement>('[aria-label="Monday schedule"] article').element;
+      const [hourCard, nextCard] = wrapper
+        .findAll<HTMLElement>('[aria-label="Tuesday schedule"] article')
+        .map(({ element }) => element);
+      if (!hourCard || !nextCard) throw new Error('Expected two Tuesday meetings');
+
+      const start = timeOffset('2:00 PM');
+      const end = timeOffset('3:00 PM');
+      expect(Number.parseFloat(hourCard.style.top)).toBeCloseTo(start);
+      expect(Number.parseFloat(hourCard.style.height)).toBeCloseTo(end - start);
+      expect(Number.parseFloat(mondayCard.style.height)).toBeCloseTo(timeOffset('2:45 PM') - start);
+      expect(Number.parseFloat(nextCard.style.top)).toBeCloseTo(end);
+      expect(hourCard.style.left).toBe(nextCard.style.left);
+      wrapper.unmount();
+    },
+  );
+
   it('scrolls horizontally and vertically while dragging the grid surface', async () => {
     const wrapper = mountGrid();
     const region = wrapper.get('[role="region"]');

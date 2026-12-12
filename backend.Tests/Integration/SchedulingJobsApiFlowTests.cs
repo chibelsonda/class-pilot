@@ -43,11 +43,15 @@ public sealed class SchedulingJobsApiFlowTests
         }
 
         Assert.Equal("result_ready", job.GetProperty("status").GetString());
+        var expectedMeetingCount = job.GetProperty("expected_meeting_count").GetInt32();
+        Assert.True(expectedMeetingCount > 0);
         using var previewResponse = await client.GetAsync(
             $"/api/v1/schools/{fixture.TenantBSchoolUuid}/generation-jobs/{jobUuid}/preview?page=1&page_size=100");
         Assert.Equal(HttpStatusCode.OK, previewResponse.StatusCode);
         using var previewDocument = await ParseAsync(previewResponse);
-        Assert.NotEmpty(previewDocument.RootElement.GetProperty("data").EnumerateArray());
+        var preview = previewDocument.RootElement.GetProperty("data").EnumerateArray();
+        Assert.All(preview, entry => Assert.Equal(expectedMeetingCount, entry.GetProperty("total_count").GetInt64()));
+        Assert.NotEmpty(preview);
 
         using var cancelResponse = await client.DeleteAsync(
             $"/api/v1/schools/{fixture.TenantBSchoolUuid}/generation-jobs/{jobUuid}");

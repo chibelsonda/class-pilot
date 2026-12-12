@@ -107,6 +107,7 @@ export interface SectionApiRow {
   code: string;
   name: string;
   grade_level: number;
+  grade_level_uuid: string;
   student_count: number;
   is_active: boolean;
 }
