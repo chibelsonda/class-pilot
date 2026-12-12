@@ -291,7 +291,7 @@ function openNewVersion(item: ConfigurationDto): void {
 
 watch(name, (value) => {
   if (props.kind === 'learning-groups' && !editing.value && !codeWasEdited.value) {
-    code.value = suggestBusinessCode(value);
+    code.value = suggestBusinessCode(value ?? '');
   }
 });
 

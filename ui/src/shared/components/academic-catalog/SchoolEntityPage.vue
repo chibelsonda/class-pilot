@@ -160,7 +160,7 @@ const totalPages = computed(() =>
   Math.max(1, Math.ceil((resourcesQuery.data.value?.total ?? 0) / PAGE_SIZE)),
 );
 
-const initialValues = (subjectColor = DEFAULT_SUBJECT_COLOR): ResourceFormValues => ({
+const initialValues = (subjectColor: string = DEFAULT_SUBJECT_COLOR): ResourceFormValues => ({
   kind: props.kind,
   name: '',
   code: '',
@@ -206,7 +206,7 @@ async function openCreate(): Promise<void> {
   submissionError.value = null;
   colorSelectionError.value = null;
 
-  let subjectColor = DEFAULT_SUBJECT_COLOR;
+  let subjectColor: string = DEFAULT_SUBJECT_COLOR;
   if (props.kind === 'subjects') {
     const result = await subjectColorsQuery.refetch();
     if (result.error) {

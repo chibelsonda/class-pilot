@@ -76,6 +76,7 @@ export async function saveGeneratedSchedule(
   seed: number,
   idempotencyKey: string,
   entries: ScheduleEntry[],
+  inputRevision?: number,
 ): Promise<SavedBrowserSchedule> {
   const response = await requestApi(
     `/schools/${schoolUuid}/academic-terms/${academicTermUuid}/browser-draft`,
@@ -87,6 +88,7 @@ export async function saveGeneratedSchedule(
         idempotency_key: idempotencyKey,
         expected_meeting_count: entries.length,
         seed,
+        input_revision: inputRevision,
         entries: entries.map((entry) => ({
           assignment_uuid: entry.assignment_uuid,
           meeting_index: entry.meeting_index,

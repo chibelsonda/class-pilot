@@ -71,7 +71,7 @@ export async function listTeachers(input: {
 }): Promise<TeacherListResult> {
   const result = await teachersApi.listTeachers({
     schoolUuid: input.school_uuid,
-    search: input.search,
+    ...(input.search !== undefined && { search: input.search }),
     page: input.page,
     pageSize: input.page_size,
   });

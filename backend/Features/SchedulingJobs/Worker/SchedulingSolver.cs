@@ -7,7 +7,7 @@ public static class SchedulingSolver
 {
     private const int ObjectiveScale = 120;
 
-    public static SolveResult Solve(SchedulingProblem problem, CancellationToken cancellationToken)
+    public static SolveResult Solve(SchedulingProblem problem, CancellationToken cancellationToken, bool optimize = true)
     {
         problem.Validate();
         var stopwatch = Stopwatch.StartNew();
@@ -33,6 +33,7 @@ public static class SchedulingSolver
                 var variable = model.NewBoolVar($"meeting_{meetingIndex}_candidate_{candidateIndex}");
                 variables[(meetingIndex, candidateIndex)] = variable;
                 meetingVariables.Add(variable);
+                if (!optimize) continue;
                 var penalty = CandidatePenalty(problem, meeting, meetingCandidates[candidateIndex], baseline.GetValueOrDefault((meeting.AssignmentUuid, meeting.MeetingIndex)));
                 if (penalty != 0) objective.Add(penalty * variable);
             }
@@ -43,13 +44,20 @@ public static class SchedulingSolver
         AddTeacherLoadConstraints(model, variables, meetings, candidates, problem);
         var occupancy = AddResourceOccupancy(model, variables, meetings, candidates, problem);
         AddConsecutiveConstraints(model, occupancy, problem);
-        AddGapPenalties(model, objective, occupancy, problem);
-        AddRoomTransferPenalties(model, objective, variables, meetings, candidates, problem);
-        AddDistributionPenalties(model, objective, variables, meetings, candidates, problem);
-        model.Minimize(objective.Count == 0 ? LinearExpr.Constant(0) : LinearExpr.Sum(objective));
+        if (optimize)
+        {
+            AddGapPenalties(model, objective, occupancy, problem);
+            AddRoomTransferPenalties(model, objective, variables, meetings, candidates, problem);
+            AddDistributionPenalties(model, objective, variables, meetings, candidates, problem);
+            model.Minimize(LinearExpr.Sum(objective));
+        }
+
+        var remaining = problem.TimeLimitMs - stopwatch.ElapsedMilliseconds;
+        if (remaining <= 0 || cancellationToken.IsCancellationRequested)
+            return new("timed_out", [], stopwatch.ElapsedMilliseconds, 0, null);
 
         using var solver = new CpSolver();
-        solver.StringParameters = $"max_time_in_seconds:{problem.TimeLimitMs / 1000.0:R} random_seed:{Math.Abs((long)problem.Seed) % 2_147_483_647} num_search_workers:1";
+        solver.StringParameters = $"max_time_in_seconds:{remaining / 1000.0:R} random_seed:{Math.Abs((long)problem.Seed) % 2_147_483_647} num_search_workers:1";
         using var cancellationRegistration = cancellationToken.Register(solver.StopSearch);
         var status = solver.Solve(model);
         var elapsed = stopwatch.ElapsedMilliseconds;
@@ -74,7 +82,7 @@ public static class SchedulingSolver
         }
 
         ValidateResult(problem, meetings, candidates, entries);
-        return new("feasible", entries, elapsed, branches, solver.ObjectiveValue / ObjectiveScale);
+        return new("feasible", entries, elapsed, branches, optimize ? solver.ObjectiveValue / ObjectiveScale : null);
     }
 
     private static int CandidatePenalty(SchedulingProblem problem, Meeting meeting, Candidate candidate, BaselineEntrySnapshot? baseline)
@@ -101,21 +109,30 @@ public static class SchedulingSolver
         IReadOnlyList<Meeting> meetings,
         IReadOnlyDictionary<(Guid AssignmentUuid, int MeetingIndex), IReadOnlyList<Candidate>> candidates)
     {
-        for (var leftMeetingIndex = 0; leftMeetingIndex < meetings.Count; leftMeetingIndex++)
-        for (var leftCandidateIndex = 0; leftCandidateIndex < candidates[(meetings[leftMeetingIndex].AssignmentUuid, meetings[leftMeetingIndex].MeetingIndex)].Count; leftCandidateIndex++)
+        var bookings = new Dictionary<(string Kind, Guid Uuid, int Day), List<IntervalVar>>();
+        for (var meetingIndex = 0; meetingIndex < meetings.Count; meetingIndex++)
         {
-            var leftMeeting = meetings[leftMeetingIndex];
-            var left = candidates[(leftMeeting.AssignmentUuid, leftMeeting.MeetingIndex)][leftCandidateIndex];
-            for (var rightMeetingIndex = leftMeetingIndex + 1; rightMeetingIndex < meetings.Count; rightMeetingIndex++)
-            for (var rightCandidateIndex = 0; rightCandidateIndex < candidates[(meetings[rightMeetingIndex].AssignmentUuid, meetings[rightMeetingIndex].MeetingIndex)].Count; rightCandidateIndex++)
+            var meeting = meetings[meetingIndex];
+            var options = candidates[(meeting.AssignmentUuid, meeting.MeetingIndex)];
+            for (var candidateIndex = 0; candidateIndex < options.Count; candidateIndex++)
             {
-                var rightMeeting = meetings[rightMeetingIndex];
-                var right = candidates[(rightMeeting.AssignmentUuid, rightMeeting.MeetingIndex)][rightCandidateIndex];
-                if (left.Day != right.Day || !SchedulingCandidates.Overlaps(left.StartMinute, left.EndMinute, right.StartMinute, right.EndMinute)) continue;
-                if (leftMeeting.TeacherUuid == rightMeeting.TeacherUuid || left.RoomUuid == right.RoomUuid
-                    || leftMeeting.SectionResourceUuids.Intersect(rightMeeting.SectionResourceUuids).Any())
-                    model.Add(variables[(leftMeetingIndex, leftCandidateIndex)] + variables[(rightMeetingIndex, rightCandidateIndex)] <= 1);
+                var candidate = options[candidateIndex];
+                var interval = model.NewOptionalFixedSizeIntervalVar(candidate.StartMinute,
+                    candidate.EndMinute - candidate.StartMinute, variables[(meetingIndex, candidateIndex)],
+                    $"placement_{meetingIndex}_{candidateIndex}");
+                var resources = meeting.SectionResourceUuids.Select(uuid => (Kind: "section", Uuid: uuid))
+                    .Append((Kind: "teacher", Uuid: meeting.TeacherUuid)).Append((Kind: "room", Uuid: candidate.RoomUuid));
+                foreach (var resource in resources)
+                {
+                    var key = (resource.Kind, resource.Uuid, candidate.Day);
+                    if (!bookings.TryGetValue(key, out var intervals)) bookings[key] = intervals = [];
+                    intervals.Add(interval);
+                }
             }
+        }
+        foreach (var intervals in bookings.Values)
+        {
+            if (intervals.Count > 1) model.AddNoOverlap(intervals);
         }
     }
 
@@ -209,18 +226,22 @@ public static class SchedulingSolver
         IReadOnlyDictionary<(string Kind, Guid ResourceUuid, int Day, int Start, int End), BoolVar> occupancy,
         SchedulingProblem problem)
     {
-        foreach (var teacher in problem.Teachers)
-        foreach (var day in Enumerable.Range(1, 6))
+        foreach (var teacherDay in occupancy.Where(item => item.Key.Kind == "teacher")
+            .GroupBy(item => (item.Key.ResourceUuid, item.Key.Day)))
         {
-            var periods = problem.TimeSlots.Where(slot => slot.IsInstructional && slot.Day == day)
-                .Select(slot => (slot.StartMinute, slot.EndMinute)).Distinct().OrderBy(item => item.StartMinute).ToArray();
-            for (var start = 0; start + problem.Policy.MaxConsecutivePeriods < periods.Length; start++)
+            var runLengths = new Dictionary<int, IntVar>();
+            foreach (var periods in teacherDay.GroupBy(item => item.Key.End).OrderBy(group => group.Key))
             {
-                var window = periods.Skip(start).Take(problem.Policy.MaxConsecutivePeriods + 1).ToArray();
-                if (window.Zip(window.Skip(1), (left, right) => left.EndMinute == right.StartMinute).Any(value => !value)) continue;
-                var values = window.Select(period => occupancy.GetValueOrDefault(("teacher", teacher.Uuid, day, period.StartMinute, period.EndMinute)))
-                    .Where(value => value is not null).Cast<BoolVar>().ToArray();
-                if (values.Length > problem.Policy.MaxConsecutivePeriods) model.Add(LinearExpr.Sum(values) <= problem.Policy.MaxConsecutivePeriods);
+                var runLength = model.NewIntVar(0, problem.Policy.MaxConsecutivePeriods,
+                    $"consecutive_{teacherDay.Key.ResourceUuid}_{teacherDay.Key.Day}_{periods.Key}");
+                foreach (var period in periods)
+                {
+                    var previous = runLengths.GetValueOrDefault(period.Key.Start);
+                    model.Add(previous is null ? runLength == 1 : runLength == previous + 1)
+                        .OnlyEnforceIf(period.Value);
+                }
+                model.Add(runLength == 0).OnlyEnforceIf(periods.Select(period => period.Value.Not()).ToArray());
+                runLengths[periods.Key] = runLength;
             }
         }
     }
@@ -314,46 +335,11 @@ public static class SchedulingSolver
         IReadOnlyDictionary<(Guid AssignmentUuid, int MeetingIndex), IReadOnlyList<Candidate>> candidates,
         IReadOnlyList<GeneratedEntry> entries)
     {
-        if (entries.Count != meetings.Count) throw new SchedulingContractException("Solver result does not contain the expected meeting count.");
-        var meetingByKey = meetings.ToDictionary(item => (item.AssignmentUuid, item.MeetingIndex));
-        var selected = new List<(Meeting Meeting, Candidate Candidate)>();
-        foreach (var entry in entries)
-        {
-            if (!meetingByKey.TryGetValue((entry.AssignmentUuid, entry.MeetingIndex), out var meeting)) throw new SchedulingContractException("Solver result contains an unknown meeting.");
-            var matches = candidates[(entry.AssignmentUuid, entry.MeetingIndex)].Where(candidate => candidate.RoomUuid == entry.RoomUuid
-                && candidate.TimeSlotUuid == entry.TimeSlotUuid && candidate.TimeSlotUuids.SequenceEqual(entry.TimeSlotUuids)).ToArray();
-            if (matches.Length != 1) throw new SchedulingContractException("Solver result contains an invalid room/time candidate.");
-            selected.Add((meeting, matches[0]));
-        }
-        foreach (var pair in selected.SelectMany((left, index) => selected.Skip(index + 1).Select(right => (left, right))))
-        {
-            if (pair.left.Candidate.Day != pair.right.Candidate.Day || !SchedulingCandidates.Overlaps(pair.left.Candidate.StartMinute, pair.left.Candidate.EndMinute, pair.right.Candidate.StartMinute, pair.right.Candidate.EndMinute)) continue;
-            if (pair.left.Meeting.TeacherUuid == pair.right.Meeting.TeacherUuid || pair.left.Candidate.RoomUuid == pair.right.Candidate.RoomUuid || pair.left.Meeting.SectionResourceUuids.Intersect(pair.right.Meeting.SectionResourceUuids).Any())
-                throw new SchedulingContractException("Solver result contains a resource collision.");
-        }
-        foreach (var teacher in problem.Teachers)
-        {
-            var teacherEntries = selected.Where(item => item.Meeting.TeacherUuid == teacher.Uuid).ToArray();
-            if (teacherEntries.Sum(item => item.Meeting.DurationMinutes) > teacher.MaxWeeklyMinutes) throw new SchedulingContractException("Solver result exceeds a weekly teacher load.");
-            foreach (var day in Enumerable.Range(1, 6))
-            {
-                var dayEntries = teacherEntries.Where(item => item.Candidate.Day == day).OrderBy(item => item.Candidate.StartMinute).ToArray();
-                if (dayEntries.Sum(item => item.Meeting.DurationMinutes) > teacher.MaxDailyMinutes) throw new SchedulingContractException("Solver result exceeds a daily teacher load.");
-                var consecutive = 0;
-                var previousEnd = -1;
-                foreach (var item in dayEntries)
-                {
-                    consecutive = previousEnd == item.Candidate.StartMinute ? consecutive + item.Candidate.TimeSlotUuids.Count : item.Candidate.TimeSlotUuids.Count;
-                    if (consecutive > problem.Policy.MaxConsecutivePeriods) throw new SchedulingContractException("Solver result exceeds the consecutive teaching limit.");
-                    previousEnd = item.Candidate.EndMinute;
-                }
-            }
-        }
-        var locked = problem.LockedEntries.ToDictionary(item => (item.AssignmentUuid, item.MeetingIndex));
-        foreach (var entry in entries)
-        {
-            var expected = locked.GetValueOrDefault((entry.AssignmentUuid, entry.MeetingIndex))?.PersistedIsLocked ?? false;
-            if (entry.IsLocked != expected) throw new SchedulingContractException("Solver result changed a persisted lock state.");
-        }
+        if (entries.Count != meetings.Count || entries.Any(entry =>
+            !candidates.ContainsKey((entry.AssignmentUuid, entry.MeetingIndex))))
+            throw new SchedulingContractException("Solver result contains an unknown or missing meeting.");
+        SchedulingResultValidator.Validate(problem, entries.Select(entry => new SchedulingResultValidator.Placement(
+            entry.AssignmentUuid, entry.MeetingIndex, entry.RoomUuid, entry.TimeSlotUuid, entry.IsLocked,
+            entry.TimeSlotUuids)).ToArray(), requireComplete: true);
     }
 }

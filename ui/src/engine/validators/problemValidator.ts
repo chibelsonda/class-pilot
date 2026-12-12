@@ -29,7 +29,7 @@ export function validateProblem(input: unknown): {
     problem.assignments.map((assignment) => [assignment.uuid, assignment]),
   );
 
-  const duplicateUuids = <T extends { uuid: string }>(items: T[]): string[] => {
+  const duplicateUuids = (items: readonly { uuid: string }[]): string[] => {
     const seen = new Set<string>();
     const duplicates = new Set<string>();
     for (const item of items) {

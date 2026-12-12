@@ -17,6 +17,7 @@ public sealed class ScheduleVersionConfiguration : IEntityTypeConfiguration<Sche
         builder.Property(version => version.VersionNumber).HasColumnName("version_number");
         builder.Property(version => version.Status).HasColumnName("status").HasMaxLength(30).HasDefaultValue("draft");
         builder.Property(version => version.Revision).HasColumnName("revision").HasDefaultValue(1);
+        builder.Property(version => version.InputRevision).HasColumnName("input_revision");
         builder.Property(version => version.Seed).HasColumnName("seed");
         builder.Property(version => version.GenerationMetadata).HasColumnName("generation_metadata")
             .HasColumnType("jsonb").HasDefaultValueSql("'{}'::jsonb");
@@ -58,6 +59,7 @@ public sealed class ScheduleEntryConfiguration : IEntityTypeConfiguration<Schedu
         builder.HasIndex(entry => entry.Uuid).IsUnique();
         builder.HasIndex(entry => new { entry.ScheduleVersionId, entry.TeachingAssignmentId, entry.MeetingIndex }).IsUnique();
         builder.HasAlternateKey(entry => new { entry.SchoolId, entry.Id });
+        builder.HasAlternateKey(entry => new { entry.SchoolId, entry.ScheduleVersionId, entry.Id });
         builder.HasOne(entry => entry.ScheduleVersion).WithMany(version => version.Entries)
             .HasForeignKey(entry => new { entry.SchoolId, entry.ScheduleVersionId })
             .HasPrincipalKey(version => new { version.SchoolId, version.Id })
@@ -81,7 +83,7 @@ public sealed class ScheduleResourceBookingConfiguration : IEntityTypeConfigurat
 {
     public void Configure(EntityTypeBuilder<ScheduleResourceBooking> builder)
     {
-        builder.HasKey(booking => new { booking.ScheduleEntryId, booking.ResourceKind });
+        builder.HasKey(booking => new { booking.ScheduleEntryId, booking.ResourceKind, booking.ResourceId });
         builder.Property(booking => booking.ScheduleVersionId).HasColumnName("schedule_version_id");
         builder.Property(booking => booking.SchoolId).HasColumnName("school_id");
         builder.Property(booking => booking.ScheduleEntryId).HasColumnName("schedule_entry_id");
@@ -94,8 +96,8 @@ public sealed class ScheduleResourceBookingConfiguration : IEntityTypeConfigurat
             .HasPrincipalKey(version => new { version.SchoolId, version.Id })
             .OnDelete(DeleteBehavior.Cascade);
         builder.HasOne(booking => booking.ScheduleEntry).WithMany()
-            .HasForeignKey(booking => booking.ScheduleEntryId)
-            .HasPrincipalKey(entry => entry.Id)
+            .HasForeignKey(booking => new { booking.SchoolId, booking.ScheduleVersionId, booking.ScheduleEntryId })
+            .HasPrincipalKey(entry => new { entry.SchoolId, entry.ScheduleVersionId, entry.Id })
             .OnDelete(DeleteBehavior.Cascade);
         builder.ToTable("schedule_resource_bookings", "app", table =>
         {

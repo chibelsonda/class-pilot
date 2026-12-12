@@ -117,9 +117,10 @@ function handleMenuKeydown(event: KeyboardEvent): void {
   if (event.key === 'Home') nextIndex = 0;
   if (event.key === 'End') nextIndex = items.length - 1;
 
-  if (nextIndex === null || !items[nextIndex]) return;
+  const nextItem = nextIndex === null ? undefined : items[nextIndex];
+  if (!nextItem) return;
   event.preventDefault();
-  items[nextIndex].focus({ preventScroll: true });
+  nextItem.focus({ preventScroll: true });
 }
 
 function handleDocumentPointerDown(event: PointerEvent): void {

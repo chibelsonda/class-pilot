@@ -30,8 +30,8 @@ are local application records in the same database.
 ## Scheduling integrity
 
 Schedule resource bookings model teacher, section, learning-group, and room occupation. PostgreSQL
-constraints and transactional EF Core services enforce half-open interval collision rules. Published
-schedule versions are immutable, and edits are persisted with revision checks and audit records.
+constraints and transactional EF Core services enforce half-open interval collision rules. PostgreSQL keeps bookings synchronized with edited entries and protects published and archived entries.
+The API checks term input revisions and records edits and workflow transitions in the audit history.
 
 ## Test database
 

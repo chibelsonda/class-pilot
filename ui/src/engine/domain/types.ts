@@ -112,6 +112,7 @@ export interface SchedulingProblem {
   school_uuid: UUID;
   school_year_uuid: UUID;
   academic_term_uuid: UUID;
+  input_revision?: number | undefined;
   seed: number;
   time_limit_ms: number;
   policy: SchedulingPolicy;

@@ -38,6 +38,7 @@ export const backendSchedulingJobSchema = z
     started_at: z.string().nullable(),
     completed_at: z.string().nullable(),
     requested_at: z.string(),
+    inputs_stale: z.boolean().optional(),
   })
   .strict();
 

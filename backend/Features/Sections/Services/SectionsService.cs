@@ -16,7 +16,7 @@ public sealed class SectionsService(AppDbContext dbContext, TenantDbAccess tenan
         AuthenticatedUser user, Guid schoolUuid, Guid? sectionUuid,
         SaveSectionRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var schoolYear = await dbContext.SchoolYears.SingleOrDefaultAsync(year =>
             year.SchoolId == schoolId && year.Uuid == request.SchoolYearUuid && year.ArchivedAt == null,
             cancellationToken)
@@ -44,7 +44,7 @@ public sealed class SectionsService(AppDbContext dbContext, TenantDbAccess tenan
 
     public async Task ArchiveAsync(AuthenticatedUser user, Guid schoolUuid, Guid sectionUuid, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var section = await dbContext.Sections.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == sectionUuid, cancellationToken)
             ?? throw new AppException("Section was not found in this school.", System.Net.HttpStatusCode.NotFound);

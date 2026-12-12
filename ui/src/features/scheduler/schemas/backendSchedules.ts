@@ -19,6 +19,7 @@ export const backendScheduleVersionSchema = z.object({
   // The API omits nullable fields when they are null (for example, a draft
   // schedule has not been published yet), so accept both representations.
   published_at: z.string().nullable().default(null),
+  inputs_stale: z.boolean().optional(),
 });
 
 export const savedBrowserScheduleSchema = z.object({

@@ -10,7 +10,6 @@ import type {
 import {
   configurationFormSchema,
   curriculumRequirementSchema,
-  type ConfigurationFormValues,
   type ConfigurationKind,
   type CurriculumRequirementValues,
 } from '../schemas/configuration';
@@ -86,7 +85,7 @@ export async function listConfigurations(
 export async function saveConfiguration(
   context: BackendConfigurationContext,
   editing: ConfigurationDto | null,
-  rawValues: ConfigurationFormValues,
+  rawValues: z.input<typeof configurationFormSchema>,
   newCurriculumVersion = false,
 ): Promise<void> {
   const values = configurationFormSchema.parse(rawValues);

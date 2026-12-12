@@ -1,102 +1,55 @@
-# Scheduling engine
+# Schedule generation and publication
 
-## Implemented browser solver (fixture/local only)
+## School workflow
 
-The TypeScript engine has no Vue, DOM, Pinia, or hosted-provider dependency. It accepts a versioned UUID-only problem, validates it with Zod, expands assignments into meetings, generates room/time candidates, registers locked entries, and searches with backtracking.
+1. Open **Generate a master schedule** in the active term. Readiness checks for eligible
+   placements using the same section shifts, period blocks, availability, and room constraints as
+   generation. Readiness identifies missing or incompatible inputs. A successful check does not
+   guarantee a complete timetable.
+2. Select **Generate draft** for a standard run from scratch. Administrators and schedulers can
+   queue and cancel jobs. Standard runs search for a complete feasible timetable for up to 30
+   seconds.
+3. When the job shows **Draft ready**, select **Open draft**. The server independently validates
+   the result, saves a draft, and opens that version in the master timetable. A cancelled, timed
+   out, infeasible, or incomplete result stays outside the timetable.
+4. Edit the draft and submit it for review. Administrators and schedulers can submit.
+   Administrators and principals can request changes, approve, and publish. Publication archives
+   the previously published version in the term.
 
-The browser worker is currently available for the synthetic fixture only. The local ASP.NET API does
-not yet expose the problem-snapshot and browser-result persistence
-contract, so `VITE_BROWSER_SOLVER_AVAILABLE=false` keeps persisted browser draft generation disabled.
-The advanced generation-job endpoints remain a separate deployment-gated workflow and require a
-configured solver worker before they can be treated as operational.
+An authorized, writable subscription with `advanced_solver` enables weighted optimization and
+longer runs. Advanced options can start from a baseline and regenerate the whole timetable or
+scope the run to one teacher, section, or learning group. Every baseline placement outside the
+scope is fixed. A section scope also includes lessons for learning groups that contain that
+section. Explicit locks stay fixed and retain their persisted lock state. During scoped runs,
+assignments marked for preservation also retain their baseline placements. If a required fixed
+placement is missing or no longer valid, select a current baseline or run full generation first.
 
-Current heuristics include minimum remaining values, deterministic seeded candidate ordering, forward candidate filtering, resource occupancy checks, daily/weekly teaching-load pruning, and active-policy preference scoring. The solver retains its best feasible partial result and reports cancellation and timeout separately from infeasibility.
+## Constraints and persistence
 
-Time ranges are integer minutes and half-open. Thus `[450, 510)` and `[510, 570)` are adjacent but do not overlap.
-All newly created shifts, time slots, availability windows, and assignment durations use quarter-hour
-boundaries: starts and ends must be `HH:00`, `HH:15`, `HH:30`, or `HH:45`. The timeline editor snaps
-to the same 15-minute interval, while existing API records remain readable so they can be corrected
-through the scheduling-input forms.
+- Intervals are half-open. A lesson ending at 09:00 and another starting at 09:00 can share a resource.
+- Teacher, room, section, and overlapping learning-group occupancy are hard constraints.
+- Lessons use contiguous instructional periods in the class’s shift. A learning group needs a
+  common shift for all its member sections. Room capacity, room type, teacher qualification,
+  availability, workload, and consecutive teaching limits apply.
+- Available and preferred windows supply teacher availability. Unavailable windows take
+  precedence wherever they overlap.
+- The worker solves a UUID-only snapshot. The server validates selected placements against the
+  captured inputs and checks the term’s current input revision before saving. It checks freshness
+  again before draft edits, review submission, approval, and publication. A stale draft remains
+  readable and needs a new generation run before it can progress.
+- PostgreSQL updates resource bookings from entry changes in the same transaction. The exclusion
+  constraint checks the final state of a move or swap. Changing a schedule requires its current
+  edit revision, and PostgreSQL protects published and archived entries from writes.
 
-## Current hard constraints
+## Engines and deployment
 
-- Teacher, section, and room collision prevention.
-- Cross-section learning-group collision prevention through member-section resource sets.
-- Teacher availability and active instructional-slot coverage for rooms.
-- Teacher qualification preflight.
-- Room type and capacity.
-- Exact meeting duration across the required number of adjacent instructional periods within one day and shift.
-- Daily and weekly teacher limits.
-- Configurable maximum consecutive teaching periods.
-- Locked-entry preservation and validation.
-- Required meeting count through independent result validation.
+The ASP.NET hosted worker uses OR-Tools CP-SAT and PostgreSQL leases, heartbeats, and bounded
+retries. A timeout means the search did not finish within its budget. An advanced run can return
+a complete feasible result at the time limit, which may still leave room for optimization.
+Representative school-size load tests and operational drills are deployment gates. Follow the
+[deployment guide](deployment.md#scheduling-worker) before enabling school generation.
 
-The local database and UI model learning groups, breaks, shifts, consecutive-period requirements, term boundaries, reserved slots, teacher availability, teaching loads, and pre-generation readiness diagnostics. Migration `202612010008` converts active-term records into an authorized UUID-only snapshot. Each assignment carries its allowed shift slots and every affected member section, so the solver rejects cross-group collisions and wrong-shift candidates. Candidate construction represents a multi-period meeting with its complete ordered slot UUID block while retaining the first slot as its stable anchor. Adjacent room-slot windows are treated as continuous coverage for a multi-period block. Readiness, browser validation, transactional persistence, and timetable edit options all require the same block length, adjacency, shift, and total duration.
-
-For covered public schools, migration `202612030038` also blocks generation unless the active school
-year follows a reviewed DepEd annual calendar policy and each active assignment matches an active,
-platform-approved curriculum requirement for every affected grade. This is a pre-generation and
-server-persistence gate; it does not turn synthetic subjects or unreviewed frequency values into
-official curriculum data.
-
-## Version-based regeneration
-
-The engine can start from any schedule version in the active term. A full regeneration preserves explicitly locked entries. A teacher- or class-scoped regeneration fixes every baseline entry outside the selected resource and also preserves explicit locks inside the scope. Carried-forward entries retain their original persisted lock state, so using them as fixed solver inputs does not silently turn them into permanent locks in a new draft. The selected baseline, scope, and resource UUID are recorded in generation metadata when a generation workflow persists them. These options are currently exercised by the fixture and generation-job design, not by the disabled local browser-persistence path.
-
-## Weighted preferences
-
-The active academic term can select a reusable policy profile. Candidate ordering scores teacher and section gaps, repeated same-day subject meetings, teacher-preferred periods, back-to-back room transfers, designated rooms, excessive consecutive teaching, and early/late placements. Presets provide balanced, teacher-friendly, section-friendly, room-efficient, and minimal-change starting points; custom weights range from 0–100. A feasible result reports a weighted preference penalty when preferences remain unsatisfied. Hard constraints are checked before scoring and cannot be traded for a lower penalty.
-
-Only a complete feasible result that passes the independent client validator is eligible for persistence. The validator reconstructs the candidate set rather than trusting derived result fields; it rejects unknown, duplicate, missing, or tampered meetings and verifies locked placement and persisted lock state. Any future ASP.NET persistence endpoint must treat browser or worker results as untrusted, resolve all UUIDs inside the tenant, repeat the hard-constraint checks, and insert occupation ranges transactionally. PostgreSQL exclusion constraints remain the final collision backstop. Migration `202612020031` adds deferred database checks for the active maximum-consecutive-period policy and preservation of every locked entry when generation declares a baseline schedule.
-
-## Concurrent administrators
-
-The local UI does not open a realtime schedule-change stream. Schedule edits still carry the schedule revision observed by the caller; the local backend rejects a stale revision, so correctness does not depend on client-side refresh timing.
-
-Any enabled generation workflow must run against an immutable client or job snapshot rather than continuously re-solving while inputs change. Finalization must re-resolve current tenant records and hard constraints in one transaction. Scheduling-input writes and schedule saves share a term advisory lock, and migration `202612020031` stamps every new draft with the server-owned input revision it validated. Assignment, availability, shift, room, qualification, policy, and related resource changes advance that revision; a stale draft cannot enter review, approval, or publication. Advanced jobs are designed to finalize through the same validator. Separate draft schedule versions intentionally remain independent workspaces; collision exclusion is enforced within each version.
-
-When a generation workflow is enabled, its immutable snapshot must be invalidated before persistence
-if the server-owned input revision
-changes. Database revision and advisory-lock checks remain authoritative regardless of client
-refresh or notification delivery.
-
-Users can disable the optional live-collaboration subscriptions from Settings. This preference is
-stored in the current browser and controls both scheduling-input and timetable-version streams. It
-does not disable transactional conflict validation, optimistic revision checks, advisory locks, or
-manual page refreshes.
-
-## Worker protocol
-
-The UI creates a dedicated module worker for each run. It receives `{ type: 'solve', request_id, problem }` and emits progress and a final result. Cancellation terminates the worker, which guarantees prompt stop even while synchronous search is executing.
-
-## Advanced CP-SAT worker
-
-The ASP.NET hosted worker implements the migration `202612010022` lease protocol with the .NET
-OR-Tools package. It verifies the UUID-only snapshot against the lease tenant/term, renews the lease
-with a heartbeat, and stops CP-SAT on cancellation or heartbeat failure. `INFEASIBLE` and `UNKNOWN`
-are mapped separately; `UNKNOWN` is a timeout, never proof of infeasibility.
-
-The CP-SAT model enforces the same hard constraints listed above. Its integer-scaled objective covers
-actual-minute teacher and section gaps, same-day repetition, preferred teacher periods, adjacent
-teacher room transfers, designated rooms, longest consecutive load beyond two periods, early/late
-placement, and movement from every feasible baseline placement. Migration `202612010024` enriches
-new immutable jobs with only the assignment, slot, and room UUIDs plus meeting indexes needed for
-movable-baseline scoring. A separate validator reconstructs the chosen candidates and rechecks
-completeness, persisted lock state, collisions, loads, and consecutive periods before the worker
-submits a result. PostgreSQL still performs the authoritative tenant-aware transactional validation
-during user-authorized finalization.
-
-## Solver limitations and benchmarks
-
-The browser solver is a correct foundation solver, not a claim of optimality. It currently stops at
-the first complete feasible solution; weighted preferences guide candidate ordering but are not a
-proof of a globally optimal score. Arbitrary three-or-more-entry batch moves, randomized restarts,
-branch-and-bound, and local improvement remain pending. Partial regeneration currently supports one
-teacher or one class/learning group per run rather than an arbitrary set.
-
-Room-specific blackout and equipment-reservation calendars are not yet separate scheduling inputs;
-rooms currently inherit the term's active instructional slots.
-
-The CP-SAT worker and its deployment-gated generation-job UI are implemented and locally validated.
-Representative school-data load tests, operational dashboards, and staging failure drills remain
-pending; a feasible time-limited result is not an optimality proof.
+The framework-independent TypeScript solver and Web Worker remain available through the synthetic
+fixture in development and test builds. The authenticated snapshot and browser-draft endpoints
+remain available for existing API clients. Browser draft submissions must include the
+`input_revision` returned with the snapshot and pass the same server placement validator.

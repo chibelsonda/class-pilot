@@ -427,8 +427,6 @@ namespace ClassPilot.Api.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasAlternateKey("SchoolId", "Id");
-
                     b.HasIndex("Uuid")
                         .IsUnique();
 
@@ -1636,8 +1634,6 @@ namespace ClassPilot.Api.Data.Migrations
 
                     b.HasIndex("SchoolId", "ScheduleTimeSlotId");
 
-                    b.HasIndex("SchoolId", "ScheduleVersionId");
-
                     b.HasIndex("SchoolId", "TeachingAssignmentId");
 
                     b.HasIndex("ScheduleVersionId", "TeachingAssignmentId", "MeetingIndex")
@@ -1657,6 +1653,10 @@ namespace ClassPilot.Api.Data.Migrations
                         .HasColumnType("character varying(30)")
                         .HasColumnName("resource_kind");
 
+                    b.Property<long>("ResourceId")
+                        .HasColumnType("bigint")
+                        .HasColumnName("resource_id");
+
                     b.Property<short>("DayOfWeek")
                         .HasColumnType("smallint")
                         .HasColumnName("day_of_week");
@@ -1664,10 +1664,6 @@ namespace ClassPilot.Api.Data.Migrations
                     b.Property<NpgsqlRange<int>>("MinuteRange")
                         .HasColumnType("int4range")
                         .HasColumnName("minute_range");
-
-                    b.Property<long>("ResourceId")
-                        .HasColumnType("bigint")
-                        .HasColumnName("resource_id");
 
                     b.Property<long>("ScheduleVersionId")
                         .HasColumnType("bigint")
@@ -1677,9 +1673,9 @@ namespace ClassPilot.Api.Data.Migrations
                         .HasColumnType("bigint")
                         .HasColumnName("school_id");
 
-                    b.HasKey("ScheduleEntryId", "ResourceKind");
+                    b.HasKey("ScheduleEntryId", "ResourceKind", "ResourceId");
 
-                    b.HasIndex("SchoolId", "ScheduleVersionId");
+                    b.HasIndex("SchoolId", "ScheduleVersionId", "ScheduleEntryId");
 
                     b.ToTable("schedule_resource_bookings", "app", t =>
                         {
@@ -1772,6 +1768,10 @@ namespace ClassPilot.Api.Data.Migrations
                         .HasColumnType("jsonb")
                         .HasColumnName("generation_metadata")
                         .HasDefaultValueSql("'{}'::jsonb");
+
+                    b.Property<long?>("InputRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("input_revision");
 
                     b.Property<DateTime?>("PublishedAt")
                         .HasColumnType("timestamp with time zone")
@@ -2409,6 +2409,10 @@ namespace ClassPilot.Api.Data.Migrations
                         .HasColumnType("uuid")
                         .HasColumnName("idempotency_key");
 
+                    b.Property<long?>("InputRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("input_revision");
+
                     b.Property<Guid?>("LeaseToken")
                         .HasColumnType("uuid")
                         .HasColumnName("lease_token");
@@ -2509,6 +2513,12 @@ namespace ClassPilot.Api.Data.Migrations
                         .HasColumnName("updated_at")
                         .HasDefaultValueSql("now()");
 
+                    b.Property<bool>("UseAdvancedSolver")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("boolean")
+                        .HasDefaultValue(true)
+                        .HasColumnName("use_advanced_solver");
+
                     b.Property<Guid>("Uuid")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid")
@@ -2529,6 +2539,12 @@ namespace ClassPilot.Api.Data.Migrations
                     b.HasIndex("SchoolId", "BaselineScheduleVersionId");
 
                     b.HasIndex("SchoolId", "ScheduleVersionId");
+
+                    b.HasIndex("SchoolId", "ScopeLearningGroupId");
+
+                    b.HasIndex("SchoolId", "ScopeSectionId");
+
+                    b.HasIndex("SchoolId", "ScopeTeacherId");
 
                     b.HasIndex("SchoolId", "AcademicTermId", "CreatedAt");
 
@@ -2737,6 +2753,10 @@ namespace ClassPilot.Api.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)")
                         .HasColumnName("name");
+
+                    b.Property<long>("SchedulingInputRevision")
+                        .HasColumnType("bigint")
+                        .HasColumnName("scheduling_input_revision");
 
                     b.Property<long>("SchoolId")
                         .HasColumnType("bigint")
@@ -4479,16 +4499,17 @@ namespace ClassPilot.Api.Data.Migrations
 
             modelBuilder.Entity("ClassPilot.Api.Features.Schedules.Entities.ScheduleResourceBooking", b =>
                 {
-                    b.HasOne("ClassPilot.Api.Features.Schedules.Entities.ScheduleEntry", "ScheduleEntry")
-                        .WithMany()
-                        .HasForeignKey("ScheduleEntryId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-
                     b.HasOne("ClassPilot.Api.Features.Schedules.Entities.ScheduleVersion", "ScheduleVersion")
                         .WithMany()
                         .HasForeignKey("SchoolId", "ScheduleVersionId")
                         .HasPrincipalKey("SchoolId", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("ClassPilot.Api.Features.Schedules.Entities.ScheduleEntry", "ScheduleEntry")
+                        .WithMany()
+                        .HasForeignKey("SchoolId", "ScheduleVersionId", "ScheduleEntryId")
+                        .HasPrincipalKey("SchoolId", "ScheduleVersionId", "Id")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
@@ -4649,6 +4670,24 @@ namespace ClassPilot.Api.Data.Migrations
                     b.HasOne("ClassPilot.Api.Features.Schedules.Entities.ScheduleVersion", "ScheduleVersion")
                         .WithMany()
                         .HasForeignKey("SchoolId", "ScheduleVersionId")
+                        .HasPrincipalKey("SchoolId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ClassPilot.Api.Features.AcademicConfiguration.Entities.LearningGroup", null)
+                        .WithMany()
+                        .HasForeignKey("SchoolId", "ScopeLearningGroupId")
+                        .HasPrincipalKey("SchoolId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ClassPilot.Api.Features.Sections.Entities.Section", null)
+                        .WithMany()
+                        .HasForeignKey("SchoolId", "ScopeSectionId")
+                        .HasPrincipalKey("SchoolId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("ClassPilot.Api.Features.Teachers.Entities.Teacher", null)
+                        .WithMany()
+                        .HasForeignKey("SchoolId", "ScopeTeacherId")
                         .HasPrincipalKey("SchoolId", "Id")
                         .OnDelete(DeleteBehavior.Restrict);
 

@@ -43,7 +43,7 @@ public sealed class TeachersService(AppDbContext dbContext, TenantDbAccess tenan
         AuthenticatedUser user, Guid schoolUuid, Guid teacherUuid,
         SaveTeacherSpecializationsRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var teacher = await dbContext.Teachers.SingleOrDefaultAsync(candidate =>
             candidate.SchoolId == schoolId && candidate.Uuid == teacherUuid && candidate.IsActive,
             cancellationToken)
@@ -86,7 +86,8 @@ public sealed class TeachersService(AppDbContext dbContext, TenantDbAccess tenan
     public async Task ArchiveAsync(
         AuthenticatedUser user, Guid schoolUuid, Guid teacherUuid, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var (schoolId, _) = await tenant.RequireMembershipAsync(
+            user, schoolUuid, ["school_administrator"], cancellationToken);
         var teacher = await dbContext.Teachers.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == teacherUuid && item.ArchivedAt == null,
             cancellationToken)
@@ -129,7 +130,8 @@ public sealed class TeachersService(AppDbContext dbContext, TenantDbAccess tenan
         AuthenticatedUser user, Guid schoolUuid, Guid? teacherUuid,
         SaveTeacherRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var (schoolId, _) = await tenant.RequireMembershipAsync(
+            user, schoolUuid, ["school_administrator"], cancellationToken);
         long? departmentId = null;
         if (request.DepartmentUuid.HasValue)
         {

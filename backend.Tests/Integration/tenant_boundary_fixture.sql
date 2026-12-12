@@ -10,7 +10,10 @@ insert into app.users (uuid, email, display_name, password_hash, role, is_active
 values
     ('90000000-0000-4000-8000-000000000001', 'classpilot-tenant-a@example.test', 'ClassPilot Tenant A', 'test-only-password-hash', 'user', true, now()),
     ('90000000-0000-4000-8000-000000000002', 'classpilot-tenant-b@example.test', 'ClassPilot Tenant B', 'test-only-password-hash', 'user', true, now()),
-    ('90000000-0000-4000-8000-000000000003', 'classpilot-platform-admin@example.test', 'ClassPilot Platform Administrator', 'test-only-password-hash', 'user', true, now())
+    ('90000000-0000-4000-8000-000000000003', 'classpilot-platform-admin@example.test', 'ClassPilot Platform Administrator', 'test-only-password-hash', 'user', true, now()),
+    ('90000000-0000-4000-8000-000000000004', 'classpilot-viewer@example.test', 'ClassPilot Viewer', 'test-only-password-hash', 'user', true, now()),
+    ('90000000-0000-4000-8000-000000000005', 'classpilot-scheduler@example.test', 'ClassPilot Scheduler', 'test-only-password-hash', 'user', true, now()),
+    ('90000000-0000-4000-8000-000000000006', 'classpilot-principal@example.test', 'ClassPilot Principal', 'test-only-password-hash', 'user', true, now())
 on conflict (uuid) do update
 set email = excluded.email,
     display_name = excluded.display_name,
@@ -159,6 +162,32 @@ where users.uuid in (
     '90000000-0000-4000-8000-000000000001'::uuid,
     '90000000-0000-4000-8000-000000000002'::uuid
 )
+on conflict do nothing;
+
+insert into app.school_memberships (school_id, user_id, status)
+select school.id, users.id, 'active'
+from app.schools school
+cross join app.users users
+where school.uuid = '10000000-0000-4000-8000-000000000010'
+  and users.uuid in (
+      '90000000-0000-4000-8000-000000000004',
+      '90000000-0000-4000-8000-000000000005',
+      '90000000-0000-4000-8000-000000000006'
+  )
+on conflict (school_id, user_id) do nothing;
+
+insert into app.membership_roles (membership_id, role_id)
+select membership.id, role.id
+from (values
+    ('90000000-0000-4000-8000-000000000004'::uuid, 'viewer'),
+    ('90000000-0000-4000-8000-000000000005'::uuid, 'school_scheduler'),
+    ('90000000-0000-4000-8000-000000000006'::uuid, 'principal')
+) as fixture(user_uuid, role_code)
+join app.users users on users.uuid = fixture.user_uuid
+join app.school_memberships membership on membership.user_id = users.id
+join app.schools school on school.id = membership.school_id
+join app.roles role on role.code = fixture.role_code
+where school.uuid = '10000000-0000-4000-8000-000000000010'
 on conflict do nothing;
 
 insert into app.platform_administrators (user_id, status)

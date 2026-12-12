@@ -2,22 +2,12 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
 import { useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useForm } from 'vee-validate';
-import {
-  Building2,
-  ImagePlus,
-  Mail,
-  MapPin,
-  Pencil,
-  Phone,
-  Radio,
-  UserRound,
-} from 'lucide-vue-next';
+import { Building2, ImagePlus, Mail, MapPin, Pencil, Phone, UserRound } from 'lucide-vue-next';
 import AppAlert from '@/shared/components/feedback/AppAlert.vue';
 import FormDrawer from '@/shared/components/forms/FormDrawer.vue';
 import BaseButton from '@/shared/components/ui/BaseButton.vue';
 import StatusBadge from '@/shared/components/ui/StatusBadge.vue';
 import { useContextStore } from '@/features/settings/stores/context';
-import { useLiveUpdatesPreference } from '@/features/settings/composables/useLiveUpdatesPreference';
 import { isBackendSchoolProfileEnabled } from '@/shared/lib/env';
 import { toTypedSchema } from '@/shared/lib/zodVeeValidate';
 import { useToast } from '@/shared/composables/useToast';
@@ -47,7 +37,6 @@ const localLogoPreviewUrl = ref<string | null>(null);
 const logoPreviewFailed = ref(false);
 const toast = useToast();
 const schoolUuid = computed(() => context.activeSchoolUuid);
-const { liveUpdatesEnabled } = useLiveUpdatesPreference();
 const profileDataConfigured = isBackendSchoolProfileEnabled;
 
 const schoolTypeLabels: Record<SchoolType, string> = {
@@ -413,59 +402,6 @@ const locationSummary = computed(() => {
       Connect the local backend to manage a school profile.
     </div>
 
-    <article
-      class="mt-8 rounded-2xl border border-slate-200 bg-white p-6 shadow-panel dark:border-slate-800 dark:bg-slate-900"
-      aria-labelledby="live-collaboration-title"
-    >
-      <div class="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div class="flex gap-4">
-          <span
-            class="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
-            aria-hidden="true"
-          >
-            <Radio :size="20" />
-          </span>
-          <div>
-            <h2
-              id="live-collaboration-title"
-              class="text-lg font-semibold text-slate-950 dark:text-white"
-            >
-              Live collaboration
-            </h2>
-            <p
-              id="live-collaboration-description"
-              class="mt-1 max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-300"
-            >
-              Automatically refresh scheduling inputs and timetables when another signed-in user
-              makes a change. Saving, conflict validation, and stale-revision protection remain
-              active when this is disabled.
-            </p>
-          </div>
-        </div>
-        <div class="flex shrink-0 items-center gap-3 self-end sm:self-auto">
-          <span class="text-sm font-medium text-slate-700 dark:text-slate-200">
-            {{ liveUpdatesEnabled ? 'Enabled' : 'Disabled' }}
-          </span>
-          <button
-            type="button"
-            role="switch"
-            :aria-checked="liveUpdatesEnabled"
-            aria-labelledby="live-collaboration-title"
-            aria-describedby="live-collaboration-description"
-            class="relative inline-flex h-7 w-12 shrink-0 rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-slate-900"
-            :class="liveUpdatesEnabled ? 'bg-brand-600' : 'bg-slate-400 dark:bg-slate-600'"
-            @click="liveUpdatesEnabled = !liveUpdatesEnabled"
-          >
-            <span
-              aria-hidden="true"
-              class="pointer-events-none inline-block size-6 rounded-full bg-white shadow-sm transition-transform motion-reduce:transition-none"
-              :class="liveUpdatesEnabled ? 'translate-x-5' : 'translate-x-0'"
-            />
-          </button>
-        </div>
-      </div>
-    </article>
-
     <FormDrawer
       :open="drawerOpen"
       title="Edit school profile"
@@ -584,7 +520,7 @@ const locationSummary = computed(() => {
                 </p>
               </div>
               <label
-                v-if="profileQuery.data.value.logo_asset_uuid"
+                v-if="profileQuery.data.value?.logo_asset_uuid"
                 class="mt-3 flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"
               >
                 <input

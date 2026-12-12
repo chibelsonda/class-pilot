@@ -11,6 +11,9 @@ export type ReadinessDestination = {
 };
 
 const READINESS_DESTINATIONS: Readonly<Record<string, ReadinessDestination>> = {
+  no_rooms: { routeName: 'rooms', label: 'Fix in Rooms' },
+  assignment_without_placement: { routeName: 'teaching-assignments', label: 'Review assignment' },
+  teacher_inactive: { routeName: 'teaching-assignments', label: 'Review assignment' },
   no_shifts: { routeName: 'shifts', label: 'Fix in Shifts' },
   no_instructional_slots: { routeName: 'shifts', label: 'Fix in Shifts' },
   section_without_shift: { routeName: 'shifts', label: 'Fix in Shifts' },

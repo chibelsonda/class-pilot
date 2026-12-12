@@ -58,6 +58,7 @@ export const schedulingProblemSchema = z.object({
   school_uuid: uuidSchema,
   school_year_uuid: uuidSchema,
   academic_term_uuid: uuidSchema,
+  input_revision: z.number().int().nonnegative().optional(),
   seed: z.number().int(),
   time_limit_ms: z.number().int().min(50).max(300_000),
   policy: schedulingPolicySchema.default(DEFAULT_SCHEDULING_POLICY),

@@ -23,6 +23,7 @@ public sealed class SchedulingJobsApiFlowTests
             time_limit_ms = 15_000,
             baseline_schedule_version_uuid = (Guid?)null,
             regeneration_scope = "full",
+            use_advanced_solver = false,
             scope_resource_uuid = (Guid?)null
         });
         var enqueueBody = await enqueueResponse.Content.ReadAsStringAsync();
@@ -73,6 +74,7 @@ public sealed class SchedulingJobsApiFlowTests
                 time_limit_ms = 15_000,
                 baseline_schedule_version_uuid = (Guid?)null,
                 regeneration_scope = "full",
+                use_advanced_solver = false,
                 scope_resource_uuid = (Guid?)null
             });
         var enqueueBody = await enqueueResponse.Content.ReadAsStringAsync();
@@ -108,6 +110,7 @@ public sealed class SchedulingJobsApiFlowTests
                 time_limit_ms = 15_000,
                 baseline_schedule_version_uuid = (Guid?)null,
                 regeneration_scope = "full",
+                use_advanced_solver = false,
                 scope_resource_uuid = (Guid?)null
             });
         Assert.Equal(HttpStatusCode.OK, duplicateResponse.StatusCode);

@@ -11,6 +11,7 @@ public sealed class SchedulingProblem
     [JsonPropertyName("school_uuid")] public Guid SchoolUuid { get; init; }
     [JsonPropertyName("school_year_uuid")] public Guid SchoolYearUuid { get; init; }
     [JsonPropertyName("academic_term_uuid")] public Guid AcademicTermUuid { get; init; }
+    [JsonPropertyName("input_revision")] public long? InputRevision { get; init; }
     [JsonPropertyName("seed")] public int Seed { get; init; }
     [JsonPropertyName("time_limit_ms")] public int TimeLimitMs { get; init; }
     [JsonPropertyName("policy")] public SchedulingPolicy Policy { get; init; } = new();
@@ -84,6 +85,7 @@ public sealed class SchedulingProblem
 
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
+        PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower,
         PropertyNameCaseInsensitive = true,
         AllowTrailingCommas = false
     };
@@ -213,6 +215,7 @@ public sealed class AssignmentSnapshot
 public sealed class LockedEntrySnapshot
 {
     public Guid Uuid { get; init; }
+    [JsonPropertyName("is_locked")] public bool IsLocked => true;
     [JsonPropertyName("assignment_uuid")] public Guid AssignmentUuid { get; init; }
     [JsonPropertyName("meeting_index")] public int MeetingIndex { get; init; }
     [JsonPropertyName("time_slot_uuid")] public Guid TimeSlotUuid { get; init; }
@@ -221,7 +224,7 @@ public sealed class LockedEntrySnapshot
 
     public void Validate()
     {
-        if (Uuid == Guid.Empty || AssignmentUuid == Guid.Empty || MeetingIndex < 0 || TimeSlotUuid == Guid.Empty || RoomUuid == Guid.Empty || !PersistedIsLocked)
+        if (Uuid == Guid.Empty || AssignmentUuid == Guid.Empty || MeetingIndex < 0 || TimeSlotUuid == Guid.Empty || RoomUuid == Guid.Empty)
             throw new SchedulingContractException("Problem locked entry is invalid.");
     }
 }

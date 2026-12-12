@@ -31,7 +31,7 @@ const props = withDefaults(
     canEdit: boolean;
     compact?: boolean;
     blockingEntryUuids?: readonly string[];
-    ariaLabel: string;
+    gridLabel: string;
   }>(),
   {
     configuredSlots: () => [],
@@ -212,7 +212,7 @@ function isBlocking(entryUuid: string): boolean {
     :class="isDragging ? 'cursor-grabbing select-none' : 'cursor-grab'"
     role="region"
     tabindex="0"
-    :aria-label="ariaLabel"
+    :aria-label="gridLabel"
     @pointerdown="startScrollDrag"
     @pointermove="updateScrollDrag"
     @pointerup="endScrollDrag"
@@ -221,7 +221,7 @@ function isBlocking(entryUuid: string): boolean {
     <div
       class="timetable-timeline-grid min-w-[1120px]"
       role="grid"
-      :aria-label="ariaLabel"
+      :aria-label="gridLabel"
       :style="timelineStyle"
     >
       <div class="timetable-timeline-header" role="row">
@@ -272,7 +272,7 @@ function isBlocking(entryUuid: string): boolean {
               :style="entryStyle(layout)"
               :subject-color="subjectColorFor(layout.entry.subject_uuid, subjectColorByUuid)"
               :blocking="isBlocking(layout.entry.entry_uuid)"
-              :teacher-photo-url="teacherPhotoUrlFor(layout.entry.teacher_uuid)"
+              :teacher-photo-url="teacherPhotoUrlFor(layout.entry.teacher_uuid) ?? null"
               class="timetable-timeline-entry"
               @move="emit('move', $event)"
               @swap="emit('swap', $event)"

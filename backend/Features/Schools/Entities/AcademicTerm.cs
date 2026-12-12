@@ -20,6 +20,8 @@ public sealed class AcademicTerm
 
     public bool IsActive { get; set; }
 
+    public long SchedulingInputRevision { get; set; }
+
     public DateTime? ArchivedAt { get; set; }
 
     public DateTime CreatedAt { get; set; }

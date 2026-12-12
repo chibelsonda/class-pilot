@@ -33,6 +33,7 @@ public sealed class ScheduleWorkflowApiFlowTests
                 time_limit_ms = 15_000,
                 baseline_schedule_version_uuid = (Guid?)null,
                 regeneration_scope = "full",
+                use_advanced_solver = false,
                 scope_resource_uuid = (Guid?)null
             });
         var enqueueBody = await enqueueResponse.Content.ReadAsStringAsync();
@@ -76,8 +77,26 @@ public sealed class ScheduleWorkflowApiFlowTests
         Assert.NotEmpty(optionsDocument.RootElement.GetProperty("data").GetProperty("rooms").EnumerateArray());
         Assert.DoesNotContain("\"id\"", optionsDocument.RootElement.GetProperty("data").ToString(), StringComparison.Ordinal);
 
+        using var viewer = factory.CreateClient();
+        viewer.DefaultRequestHeaders.Add("X-Test-User-Id", "90000000-0000-4000-8000-000000000004");
+        using var scheduler = factory.CreateClient();
+        scheduler.DefaultRequestHeaders.Add("X-Test-User-Id", "90000000-0000-4000-8000-000000000005");
+        using var principal = factory.CreateClient();
+        principal.DefaultRequestHeaders.Add("X-Test-User-Id", "90000000-0000-4000-8000-000000000006");
+
         var versionPath = $"/api/v1/schools/{fixture.TenantBSchoolUuid}/schedule-versions/{versionUuid}";
-        using var updateResponse = await client.PutAsJsonAsync(
+        using var blockedEdit = await viewer.PutAsJsonAsync($"{versionPath}/entries/{entryUuid}",
+            new { expected_revision = 1, time_slot_uuid = editSlotUuid, room_uuid = editRoomUuid });
+        Assert.Equal(HttpStatusCode.Forbidden, blockedEdit.StatusCode);
+        using var blockedWorkflow = await viewer.PostAsJsonAsync($"{versionPath}/workflow",
+            new { expected_revision = 1, action = "submit_review", comment = "" });
+        Assert.Equal(HttpStatusCode.Forbidden, blockedWorkflow.StatusCode);
+        using var blockedShift = await viewer.PostAsJsonAsync(
+            $"/api/v1/schools/{fixture.TenantBSchoolUuid}/academic-terms/{academicTermUuid}/schedule-shifts",
+            new { name = "Additional shift", code = "DENIED", starts_at_minute = 420, ends_at_minute = 570, section_uuids = new[] { Guid.Parse("40000000-0000-4000-8000-000000000010") } });
+        Assert.Equal(HttpStatusCode.Forbidden, blockedShift.StatusCode);
+
+        using var updateResponse = await scheduler.PutAsJsonAsync(
             $"{versionPath}/entries/{entryUuid}",
             new
             {
@@ -88,6 +107,7 @@ public sealed class ScheduleWorkflowApiFlowTests
         Assert.Equal(HttpStatusCode.OK, updateResponse.StatusCode);
         using var updateDocument = await ParseAsync(updateResponse);
         Assert.Equal(2, updateDocument.RootElement.GetProperty("data").GetProperty("revision").GetInt32());
+        await AssertRoomBookingAsync(fixture.ConnectionString, entryUuid, editRoomUuid);
 
         using var historyResponse = await client.GetAsync($"{versionPath}/edit-history");
         Assert.Equal(HttpStatusCode.OK, historyResponse.StatusCode);
@@ -102,6 +122,7 @@ public sealed class ScheduleWorkflowApiFlowTests
         Assert.Equal(HttpStatusCode.OK, undoResponse.StatusCode);
         using var undoDocument = await ParseAsync(undoResponse);
         Assert.Equal(3, undoDocument.RootElement.GetProperty("data").GetProperty("revision").GetInt32());
+        await AssertRoomBookingAsync(fixture.ConnectionString, entryUuid, firstRoomUuid);
 
         using var redoResponse = await client.PostAsJsonAsync(
             $"{versionPath}/edit-history/redo",
@@ -109,22 +130,27 @@ public sealed class ScheduleWorkflowApiFlowTests
         Assert.Equal(HttpStatusCode.OK, redoResponse.StatusCode);
         using var redoDocument = await ParseAsync(redoResponse);
         Assert.Equal(4, redoDocument.RootElement.GetProperty("data").GetProperty("revision").GetInt32());
+        await AssertRoomBookingAsync(fixture.ConnectionString, entryUuid, editRoomUuid);
 
-        using var submitResponse = await client.PostAsJsonAsync(
+        using var submitResponse = await scheduler.PostAsJsonAsync(
             $"{versionPath}/workflow",
             new { expected_revision = 4, action = "submit_review", comment = "Ready for review" });
         Assert.Equal(HttpStatusCode.OK, submitResponse.StatusCode);
         using var submitDocument = await ParseAsync(submitResponse);
         Assert.Equal("under_review", submitDocument.RootElement.GetProperty("data").GetProperty("status").GetString());
 
-        using var approveResponse = await client.PostAsJsonAsync(
+        using var blockedApproval = await scheduler.PostAsJsonAsync($"{versionPath}/workflow",
+            new { expected_revision = 5, action = "approve", comment = "" });
+        Assert.Equal(HttpStatusCode.Forbidden, blockedApproval.StatusCode);
+
+        using var approveResponse = await principal.PostAsJsonAsync(
             $"{versionPath}/workflow",
             new { expected_revision = 5, action = "approve", comment = "Approved by integration test" });
         Assert.Equal(HttpStatusCode.OK, approveResponse.StatusCode);
         using var approveDocument = await ParseAsync(approveResponse);
         Assert.Equal("approved", approveDocument.RootElement.GetProperty("data").GetProperty("status").GetString());
 
-        using var publishResponse = await client.PostAsJsonAsync(
+        using var publishResponse = await principal.PostAsJsonAsync(
             $"{versionPath}/workflow",
             new { expected_revision = 6, action = "publish", comment = "Published by integration test" });
         Assert.Equal(HttpStatusCode.OK, publishResponse.StatusCode);
@@ -151,6 +177,21 @@ public sealed class ScheduleWorkflowApiFlowTests
         Assert.Equal(editSlotUuid, finalEntry.GetProperty("time_slot_uuid").GetGuid());
         Assert.Equal(editRoomUuid, finalEntry.GetProperty("room_uuid").GetGuid());
 
+    }
+
+    private static async Task AssertRoomBookingAsync(string connectionString, Guid entryUuid, Guid roomUuid)
+    {
+        var options = new DbContextOptionsBuilder<AppDbContext>().UseNpgsql(connectionString).Options;
+        await using var dbContext = new AppDbContext(options);
+        var booking = await dbContext.ScheduleResourceBookings
+            .Include(item => item.ScheduleEntry)
+            .SingleAsync(item => item.ResourceKind == "room" && item.ScheduleEntry.Uuid == entryUuid);
+        var roomId = await dbContext.Rooms.Where(room => room.Uuid == roomUuid).Select(room => room.Id).SingleAsync();
+        Assert.Equal(roomId, booking.ResourceId);
+        Assert.Equal(booking.ScheduleEntry.StartsAtMinute, booking.MinuteRange.LowerBound);
+        Assert.Equal(booking.ScheduleEntry.EndsAtMinute, booking.MinuteRange.UpperBound);
+        Assert.True(booking.MinuteRange.LowerBoundIsInclusive);
+        Assert.False(booking.MinuteRange.UpperBoundIsInclusive);
     }
 
     private static async Task MarkJobResultReadyAsync(

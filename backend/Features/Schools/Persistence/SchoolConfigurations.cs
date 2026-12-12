@@ -127,6 +127,7 @@ public sealed class AcademicTermConfiguration : IEntityTypeConfiguration<Academi
         builder.HasKey(term => term.Id);
         builder.Property(term => term.Id).UseIdentityAlwaysColumn().HasColumnName("id");
         builder.Property(term => term.Uuid).HasColumnName("uuid").HasDefaultValueSql("gen_random_uuid()");
+        builder.Property(term => term.SchedulingInputRevision).HasColumnName("scheduling_input_revision");
         builder.Property(term => term.SchoolId).HasColumnName("school_id");
         builder.Property(term => term.SchoolYearId).HasColumnName("school_year_id");
         builder.Property(term => term.Name).HasColumnName("name").HasMaxLength(100).IsRequired();

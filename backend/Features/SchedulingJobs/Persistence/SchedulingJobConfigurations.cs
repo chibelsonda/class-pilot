@@ -1,6 +1,9 @@
 using ClassPilot.Api.Features.Auth.Entities;
+using ClassPilot.Api.Features.AcademicConfiguration.Entities;
 using ClassPilot.Api.Features.SchedulingJobs.Entities;
 using ClassPilot.Api.Features.Schools.Entities;
+using ClassPilot.Api.Features.Sections.Entities;
+using ClassPilot.Api.Features.Teachers.Entities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
@@ -28,6 +31,8 @@ public sealed class ScheduleGenerationJobConfiguration : IEntityTypeConfiguratio
         builder.Property(item => item.Seed).HasColumnName("seed");
         builder.Property(item => item.TimeLimitMs).HasColumnName("time_limit_ms");
         builder.Property(item => item.ExpectedMeetingCount).HasColumnName("expected_meeting_count");
+        builder.Property(item => item.InputRevision).HasColumnName("input_revision");
+        builder.Property(item => item.UseAdvancedSolver).HasColumnName("use_advanced_solver").HasDefaultValue(true).HasSentinel(true);
         builder.Property(item => item.ProblemSnapshot).HasColumnName("problem_snapshot").HasColumnType("jsonb");
         builder.Property(item => item.BaselineScheduleVersionId).HasColumnName("baseline_schedule_version_id");
         builder.Property(item => item.RegenerationScope).HasColumnName("regeneration_scope").HasMaxLength(20).HasDefaultValue("full");
@@ -62,6 +67,12 @@ public sealed class ScheduleGenerationJobConfiguration : IEntityTypeConfiguratio
         builder.HasOne(item => item.BaselineScheduleVersion).WithMany().HasForeignKey(item => new { item.SchoolId, item.BaselineScheduleVersionId })
             .HasPrincipalKey(item => new { item.SchoolId, item.Id }).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne(item => item.ScheduleVersion).WithMany().HasForeignKey(item => new { item.SchoolId, item.ScheduleVersionId })
+            .HasPrincipalKey(item => new { item.SchoolId, item.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Teacher>().WithMany().HasForeignKey(item => new { item.SchoolId, item.ScopeTeacherId })
+            .HasPrincipalKey(item => new { item.SchoolId, item.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Section>().WithMany().HasForeignKey(item => new { item.SchoolId, item.ScopeSectionId })
+            .HasPrincipalKey(item => new { item.SchoolId, item.Id }).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<LearningGroup>().WithMany().HasForeignKey(item => new { item.SchoolId, item.ScopeLearningGroupId })
             .HasPrincipalKey(item => new { item.SchoolId, item.Id }).OnDelete(DeleteBehavior.Restrict);
     }
 }

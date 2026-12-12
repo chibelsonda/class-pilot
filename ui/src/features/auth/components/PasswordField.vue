@@ -5,18 +5,18 @@ import { Eye, EyeOff } from 'lucide-vue-next';
 
 const props = withDefaults(
   defineProps<{
-    id?: string;
+    id?: string | null;
     name: string;
     autocomplete?: 'current-password' | 'new-password';
     invalid?: boolean;
-    describedBy?: string;
+    describedBy?: string | null | undefined;
     label?: string;
   }>(),
   {
-    id: undefined,
+    id: null,
+    describedBy: null,
     autocomplete: 'current-password',
     invalid: false,
-    describedBy: undefined,
     label: 'password',
   },
 );
@@ -35,7 +35,7 @@ const visible = ref(false);
         :autocomplete="props.autocomplete"
         class="form-input !mt-0 pr-12"
         :aria-invalid="props.invalid"
-        :aria-describedby="props.describedBy"
+        :aria-describedby="props.describedBy ?? undefined"
       />
       <button
         type="button"

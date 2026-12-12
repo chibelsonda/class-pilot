@@ -11,10 +11,7 @@ const publicEnvSchema = z.object({
     .enum(['true', 'false'])
     .default('false')
     .transform((value) => value === 'true'),
-  VITE_BROWSER_SOLVER_AVAILABLE: z
-    .enum(['true', 'false'])
-    .default('false')
-    .transform((value) => value === 'true'),
+  VITE_SERVER_GENERATION_AVAILABLE: z.enum(['true', 'false']).optional(),
   VITE_BACKEND_API_URL: z.string().url().or(z.literal('')).optional(),
   VITE_BACKEND_SCHOOLS_ENABLED: z
     .enum(['true', 'false'])
@@ -97,8 +94,10 @@ const publicEnvSchema = z.object({
 export const env = publicEnvSchema.parse(import.meta.env);
 export const isBackendConfigured = Boolean(env.VITE_BACKEND_API_URL);
 export const isAuthConfigured = isBackendConfigured && env.VITE_AUTH_ENABLED;
-export const isAdvancedSolverAvailable = env.VITE_ADVANCED_SOLVER_AVAILABLE;
-export const isBrowserSolverAvailable = env.VITE_BROWSER_SOLVER_AVAILABLE;
+export const isServerGenerationAvailable =
+  env.VITE_SERVER_GENERATION_AVAILABLE === undefined
+    ? env.VITE_ADVANCED_SOLVER_AVAILABLE
+    : env.VITE_SERVER_GENERATION_AVAILABLE === 'true';
 export const isBackendSchoolsEnabled = Boolean(
   env.VITE_BACKEND_API_URL && env.VITE_BACKEND_SCHOOLS_ENABLED,
 );

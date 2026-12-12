@@ -67,10 +67,10 @@ describe('findBlockingEntryUuids', () => {
       [teacherBlocker.entry_uuid]: ['teacher'],
       [sectionBlocker.entry_uuid]: ['room', 'target'],
     });
-    expect(blockingConflictReasonLabel(reasons[teacherBlocker.entry_uuid])).toBe(
+    expect(blockingConflictReasonLabel(reasons[teacherBlocker.entry_uuid] ?? [])).toBe(
       'Teacher conflict',
     );
-    expect(blockingConflictReasonLabel(reasons[sectionBlocker.entry_uuid])).toBe(
+    expect(blockingConflictReasonLabel(reasons[sectionBlocker.entry_uuid] ?? [])).toBe(
       'Room conflict + Section or learning-group conflict',
     );
   });

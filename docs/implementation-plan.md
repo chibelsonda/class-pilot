@@ -1,6 +1,6 @@
 # Implementation plan and status
 
-Updated 2026-12-04.
+Updated 2026-12-13.
 
 ## Completed foundation
 
@@ -32,7 +32,7 @@ Each feature follows the same boundary:
 
 ## Scheduling worker
 
-Advanced generation runs inside the ASP.NET process through the .NET OR-Tools CP-SAT worker. It
+Standard and advanced generation use the ASP.NET hosted OR-Tools CP-SAT worker. It
 leases jobs from PostgreSQL, validates UUID-only snapshots, renews leases, propagates cancellation,
 distinguishes timeout from infeasibility, independently validates complete results, and stages only
 authorized UUID-based results. Worker activation remains explicit through
@@ -40,10 +40,10 @@ authorized UUID-based results. Worker activation remains explicit through
 
 ## Verification completed
 
-- Backend tests: 48 passing.
-- UI unit tests: 327 passing.
-- Playwright workflows: 4 passing.
-- TypeScript typecheck, ESLint, formatting, and production build passing.
+- The API suite applies the EF migration chain and exercises tenant isolation, role checks,
+  scoped generation, stale results, transactional bookings, and publication against synthetic data.
+- Frontend verification runs strict TypeScript checks on the Vue source and tooling, plus ESLint,
+  formatting, Vitest, Playwright, and the production build.
 - Python scheduling worker and its CI/deployment artifacts removed.
 - CI now provisions PostgreSQL directly, applies EF migrations, loads the synthetic fixture, and
   runs the backend suite.
@@ -51,7 +51,7 @@ authorized UUID-based results. Worker activation remains explicit through
 ## Remaining operational work
 
 - Run authenticated local and staging smoke tests against a managed PostgreSQL environment.
-- Enable advanced generation only after worker resource limits, monitoring, cancellation, retry, and
+- Enable school generation only after worker resource limits, monitoring, cancellation, retry, and
   failure drills are completed.
 - Add and test server-side storage and mail-provider endpoints before enabling those integrations.
 - Complete backup/restore rehearsal, deployment rollback rehearsal, and production security review.

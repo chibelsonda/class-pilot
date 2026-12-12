@@ -64,16 +64,17 @@ The first HTTP contract is served by the .NET 10 API under `/api/v1`:
   `DELETE /api/v1/schools/{school_uuid}/generation-jobs/{job_uuid}`, and the preview/finalize routes
   expose tenant-authorized advanced-generation job control through UUID-only DTOs. These endpoints
   queue and review staged worker results; they do not make worker hosting operational.
-- `GET /api/v1/schools/{school_uuid}/academic-terms/{academic_term_uuid}/scheduling-problem` returns
-  a readiness-gated UUID-only browser-solver snapshot. The term-scoped `POST /browser-draft` route
-  accepts a complete browser result, revalidates it server-side, and persists the draft and resource
-  bookings transactionally with an idempotency key.
-  The UI keeps this workflow disabled until its integration environment is verified; partial browser
-  regeneration remains limited to the advanced job workflow.
-- `GET /api/v1/schools/{school_uuid}/academic-terms/{academic_term_uuid}/schedule-versions` and
-  the schedule-version entry, edit-options, edit-history, and review routes expose UUID-only
-  timetable reads. Optimistic move, swap, undo/redo, and submit/approve/request-changes/publish
-  operations use the schedule revision in each request and remain protected by database permissions.
+- The generation-job endpoint accepts `use_advanced_solver: false` for a standard run from
+  scratch, with a time limit of at most 30 seconds. Advanced requests default to
+  `use_advanced_solver: true` and require a writable subscription with `advanced_solver`. The
+  same idempotency key can retry the same request, including its baseline and scope.
+- The authenticated `GET .../scheduling-problem` and `POST .../browser-draft` routes support
+  existing full-generation API clients. Submit the snapshot's `input_revision` when saving a
+  complete result. The school UI uses generation jobs.
+- Schedule-version reads expose `inputs_stale` for drafts that need regeneration. Editing,
+  submitting for review, and generation require an administrator or scheduler role. Approval,
+  change requests, and publication require an administrator or principal role. Service checks
+  enforce tenant membership, role, and revisions and return UUID-only DTOs.
 - `GET /api/v1/subscriptions/plans`, `GET /api/v1/schools/{school_uuid}/subscription`, and
   `GET`/`POST`/`DELETE /api/v1/schools/{school_uuid}/billing-requests` expose UUID-only plan,
   entitlement, usage, and manual billing-request contracts. These routes record billing intent only;

@@ -6,14 +6,14 @@ export interface ToastItem {
   id: string;
   message: string;
   tone: ToastTone;
-  title?: string;
+  title?: string | undefined;
   durationMs: number;
 }
 
 interface ToastInput {
   message: string;
   tone?: ToastTone;
-  title?: string;
+  title?: string | undefined;
   durationMs?: number;
 }
 

@@ -46,6 +46,8 @@ describe('backend academic-configuration API', () => {
       kind: 'grade-levels',
       grade_number: 7,
       label: 'Grade 7',
+      effective_from: null,
+      effective_to: null,
     });
     await saveCurriculumRequirement(schoolUuid, versionUuid, null, {
       subject_uuid: subjectUuid,

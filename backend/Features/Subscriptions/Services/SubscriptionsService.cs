@@ -43,14 +43,7 @@ public sealed class SubscriptionsService(AppDbContext dbContext, TenantDbAccess 
         CancellationToken cancellationToken)
     {
         var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
-        var subscription = await dbContext.Subscriptions
-            .AsNoTracking()
-            .Include(item => item.Plan).ThenInclude(plan => plan.Entitlements)
-            .Include(item => item.Entitlements)
-            .Where(item => item.SchoolId == schoolId)
-            .OrderByDescending(item => item.CreatedAt)
-            .ThenByDescending(item => item.Id)
-            .FirstOrDefaultAsync(cancellationToken)
+        var subscription = await GetSubscriptionAsync(schoolId, cancellationToken)
             ?? throw new AppException("The school subscription was not found.", HttpStatusCode.NotFound);
 
         var now = DateTime.UtcNow;
@@ -75,6 +68,25 @@ public sealed class SubscriptionsService(AppDbContext dbContext, TenantDbAccess 
             ToEffectiveEntitlementJson(subscription.Plan.Entitlements, subscription.Entitlements),
             usage);
     }
+
+    internal async Task RequireAdvancedSolverAsync(long schoolId, CancellationToken cancellationToken)
+    {
+        var subscription = await GetSubscriptionAsync(schoolId, cancellationToken);
+        if (subscription is null || !IsWritable(subscription, DateTime.UtcNow)
+            || !subscription.Plan.Entitlements.Any(plan => plan.EntitlementKey == "advanced_solver"
+                && (subscription.Entitlements.SingleOrDefault(item => item.EntitlementKey == plan.EntitlementKey)?.Enabled
+                    ?? plan.Enabled)))
+            throw new AppException("The school needs a writable subscription with advanced generation enabled.",
+                HttpStatusCode.Forbidden);
+    }
+
+    private Task<Subscription?> GetSubscriptionAsync(long schoolId, CancellationToken cancellationToken) =>
+        dbContext.Subscriptions.AsNoTracking()
+            .Include(item => item.Plan).ThenInclude(plan => plan.Entitlements)
+            .Include(item => item.Entitlements)
+            .Where(item => item.SchoolId == schoolId)
+            .OrderByDescending(item => item.CreatedAt).ThenByDescending(item => item.Id)
+            .FirstOrDefaultAsync(cancellationToken);
 
     public async Task<IReadOnlyList<BillingRequestResponse>> ListBillingRequestsAsync(
         AuthenticatedUser user,

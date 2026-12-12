@@ -32,7 +32,7 @@ function mountGrid() {
       subjectColorByUuid: new Map([[entry.subject_uuid, '#4f46e5']]),
       teacherPhotoUrlFor: () => null,
       canEdit: false,
-      ariaLabel: 'Weekly timetable',
+      gridLabel: 'Weekly timetable',
     },
   });
 }

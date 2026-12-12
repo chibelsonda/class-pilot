@@ -7,15 +7,15 @@ import { tableActionMenuContextKey } from './tableActionMenuContext';
 const props = withDefaults(
   defineProps<{
     label: string;
-    accessibleLabel?: string;
+    accessibleLabel?: string | null;
     icon: Component;
-    to?: RouteLocationRaw;
+    to?: RouteLocationRaw | null;
     disabled?: boolean;
     tone?: 'default' | 'danger';
   }>(),
   {
-    to: undefined,
-    accessibleLabel: undefined,
+    to: null,
+    accessibleLabel: null,
     disabled: false,
     tone: 'default',
   },

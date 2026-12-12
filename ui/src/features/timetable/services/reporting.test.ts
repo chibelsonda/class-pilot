@@ -14,6 +14,7 @@ const entry: ScheduleEntryApiRow = {
   teacher_uuid: '33333333-3333-4333-8333-333333333333',
   teacher_name: 'Juan Dela Cruz',
   subject_uuid: '44444444-4444-4444-8444-444444444444',
+  subject_code: 'MATH7',
   subject_name: 'Mathematics, Grade 7',
   target_uuid: '55555555-5555-4555-8555-555555555555',
   target_name: 'Rizal',

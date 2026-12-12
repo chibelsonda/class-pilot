@@ -168,9 +168,9 @@ The browser calls the ASP.NET API only. Put the API behind the staging/productio
 load balancer, enforce request-size and rate limits there, and complete the malformed, oversized,
 rolled-back, burst, and concurrency exercises in `docs/production-readiness.md`.
 
-## Advanced worker
+## Scheduling worker
 
-The advanced CP-SAT worker is part of the ASP.NET application and uses the local PostgreSQL queue
+The CP-SAT worker is part of the ASP.NET application and uses the local PostgreSQL queue
 through EF Core. Set `Scheduling__Worker__Enabled=true` only on an API instance assigned to worker
 processing; leave it disabled on API-only replicas. `Scheduling__Worker__LeaseSeconds` accepts
 30–300 seconds and `Scheduling__Worker__PollSeconds` accepts 1–60 seconds.
@@ -181,7 +181,12 @@ alert on repeated `heartbeat_failed`, `lease_attempts_exhausted`, or solver fail
 cancellation, lease expiry, retry exhaustion, malformed snapshots, and feasible-result finalization
 in staging before production activation.
 
-Keep `VITE_BROWSER_SOLVER_AVAILABLE=false` and `VITE_ADVANCED_SOLVER_AVAILABLE=false` until migrations `202612010022`–`202612010024`, the
-worker service, monitoring, and the staging smoke tests are all in place. The browser does not call advanced-solver contracts while this flag is false. Enabling the flag
-does not grant access: PostgreSQL still checks school permissions, subscription entitlement, tenant
-ownership, active-job uniqueness, and finalization constraints.
+Keep `VITE_SERVER_GENERATION_AVAILABLE=false` until the EF migration chain, worker service,
+monitoring, and staging smoke tests are in place. Existing deployment configurations can still
+use `VITE_ADVANCED_SOLVER_AVAILABLE` as a fallback. The API enforces school roles for all runs
+and the effective subscription entitlement for advanced generation.
+
+The scheduling-integrity migration rebuilds resource bookings from existing entries. Validate the
+migration against a staging restore first. If existing placements conflict, PostgreSQL rolls back
+the migration. Legacy drafts and staged jobs lack an input revision and need regeneration before
+they can progress. Published timetables remain readable.

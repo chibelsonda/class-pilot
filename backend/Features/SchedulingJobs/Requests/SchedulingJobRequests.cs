@@ -8,7 +8,8 @@ public sealed record EnqueueSchedulingJobRequest(
     int TimeLimitMs,
     Guid? BaselineScheduleVersionUuid,
     string RegenerationScope,
-    Guid? ScopeResourceUuid);
+    Guid? ScopeResourceUuid,
+    bool UseAdvancedSolver = true);
 
 public sealed class EnqueueSchedulingJobRequestValidator : AbstractValidator<EnqueueSchedulingJobRequest>
 {
@@ -25,6 +26,10 @@ public sealed class EnqueueSchedulingJobRequestValidator : AbstractValidator<Enq
                 ? request.ScopeResourceUuid is null
                 : request.BaselineScheduleVersionUuid is not null && request.ScopeResourceUuid is not null)
             .WithMessage("Partial regeneration requires a baseline version and scope resource; full regeneration cannot select a scope resource.");
+        RuleFor(request => request)
+            .Must(request => request.UseAdvancedSolver || (request.RegenerationScope == "full"
+                && request.BaselineScheduleVersionUuid is null && request.TimeLimitMs <= 30_000))
+            .WithMessage("Standard generation runs from scratch with a time limit of up to 30 seconds.");
     }
 }
 
@@ -34,7 +39,8 @@ public sealed record SaveBrowserScheduleRequest(
     Guid IdempotencyKey,
     int ExpectedMeetingCount,
     int Seed,
-    IReadOnlyList<BrowserScheduleEntryRequest> Entries);
+    IReadOnlyList<BrowserScheduleEntryRequest> Entries,
+    long? InputRevision);
 
 public sealed record BrowserScheduleEntryRequest(
     Guid AssignmentUuid,

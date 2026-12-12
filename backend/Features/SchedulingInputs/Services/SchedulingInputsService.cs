@@ -77,7 +77,7 @@ public sealed class SchedulingInputsService(AppDbContext dbContext, TenantDbAcce
         AuthenticatedUser user, Guid schoolUuid, Guid academicTermUuid, Guid? shiftUuid,
         SaveScheduleShiftRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var term = await RequireTermAsync(schoolId, academicTermUuid, cancellationToken);
         var sectionUuids = request.SectionUuids.Distinct().ToArray();
         var sections = await dbContext.Sections
@@ -147,7 +147,7 @@ public sealed class SchedulingInputsService(AppDbContext dbContext, TenantDbAcce
     public async Task<Guid> ArchiveShiftAsync(
         AuthenticatedUser user, Guid schoolUuid, Guid shiftUuid, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var shift = await dbContext.ScheduleShifts.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == shiftUuid && item.ArchivedAt == null,
             cancellationToken)
@@ -187,7 +187,7 @@ public sealed class SchedulingInputsService(AppDbContext dbContext, TenantDbAcce
         AuthenticatedUser user, Guid schoolUuid, Guid shiftUuid, Guid? timeSlotUuid,
         SaveScheduleTimeSlotRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var shift = await RequireShiftAsync(schoolId, shiftUuid, cancellationToken);
         if (request.StartsAtMinute < shift.StartsAtMinute || request.EndsAtMinute > shift.EndsAtMinute)
         {
@@ -225,7 +225,7 @@ public sealed class SchedulingInputsService(AppDbContext dbContext, TenantDbAcce
     public async Task<Guid> ArchiveTimeSlotAsync(
         AuthenticatedUser user, Guid schoolUuid, Guid timeSlotUuid, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var slot = await dbContext.ScheduleTimeSlots.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == timeSlotUuid && item.ArchivedAt == null,
             cancellationToken)
@@ -260,7 +260,7 @@ public sealed class SchedulingInputsService(AppDbContext dbContext, TenantDbAcce
         AuthenticatedUser user, Guid schoolUuid, Guid academicTermUuid, Guid? availabilityUuid,
         SaveTeacherAvailabilityRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var term = await RequireTermAsync(schoolId, academicTermUuid, cancellationToken);
         var teacher = await dbContext.Teachers.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == request.TeacherUuid
@@ -297,7 +297,7 @@ public sealed class SchedulingInputsService(AppDbContext dbContext, TenantDbAcce
     public async Task<Guid> ArchiveAvailabilityAsync(
         AuthenticatedUser user, Guid schoolUuid, Guid availabilityUuid, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var window = await dbContext.TeacherAvailabilityWindows.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == availabilityUuid && item.ArchivedAt == null,
             cancellationToken)
@@ -336,7 +336,7 @@ public sealed class SchedulingInputsService(AppDbContext dbContext, TenantDbAcce
         AuthenticatedUser user, Guid schoolUuid, Guid academicTermUuid, Guid? assignmentUuid,
         SaveTeachingAssignmentRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var term = await RequireTermAsync(schoolId, academicTermUuid, cancellationToken);
         var teacher = await dbContext.Teachers.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == request.TeacherUuid
@@ -446,7 +446,7 @@ public sealed class SchedulingInputsService(AppDbContext dbContext, TenantDbAcce
     public async Task<Guid> ArchiveAssignmentAsync(
         AuthenticatedUser user, Guid schoolUuid, Guid assignmentUuid, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var assignment = await dbContext.TeachingAssignments.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == assignmentUuid && item.ArchivedAt == null,
             cancellationToken)
@@ -471,7 +471,7 @@ public sealed class SchedulingInputsService(AppDbContext dbContext, TenantDbAcce
         AuthenticatedUser user, Guid schoolUuid, Guid teacherUuid,
         SaveTeacherLoadLimitsRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var school = await dbContext.Schools.AsNoTracking().SingleAsync(item => item.Id == schoolId, cancellationToken);
         var policy = await CurrentPolicyAsync(cancellationToken);
         var policyApplies = AppliesToDepEdWorkload(school.SchoolType);

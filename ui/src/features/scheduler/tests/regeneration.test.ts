@@ -20,6 +20,7 @@ function baselineEntry(overrides: Partial<ScheduleEntryApiRow> = {}): ScheduleEn
     teacher_uuid: '30000000-0000-4000-8000-000000000001',
     teacher_name: 'Alex Santos',
     subject_uuid: '20000000-0000-4000-8000-000000000001',
+    subject_code: 'MATH7',
     subject_name: 'Mathematics 7',
     target_uuid: '40000000-0000-4000-8000-000000000001',
     target_name: '7 Rizal',

@@ -43,7 +43,7 @@ function openDetailsFromCard(): void {
     :class="[
       compact ? 'schedule-entry-card--compact' : '',
       blocking
-        ? '!border-red-500 !bg-red-50 ring-2 ring-red-500 ring-offset-2 dark:!border-red-400 dark:!bg-red-950/60 dark:ring-red-400 dark:ring-offset-slate-900'
+        ? '!border-red-500 !bg-red-100 ring-2 ring-red-500 ring-offset-2 dark:!border-red-400 dark:!bg-red-950/60 dark:ring-red-400 dark:ring-offset-slate-900'
         : '',
     ]"
     :aria-label="blocking ? `Conflict: ${entry.subject_name} for ${entry.target_name}` : undefined"
@@ -129,7 +129,7 @@ function openDetailsFromCard(): void {
   border-width: 1px;
   border-left-width: 1px;
   border-color: color-mix(in srgb, var(--subject-color) 48%, #cbd5e1);
-  background-color: color-mix(in srgb, var(--subject-color) 10%, #ffffff);
+  background-color: color-mix(in srgb, var(--subject-color) 30%, #ffffff);
   color: #0f172a;
 }
 
@@ -170,7 +170,7 @@ function openDetailsFromCard(): void {
 
 :global(.dark) .schedule-entry-card {
   border-color: color-mix(in srgb, var(--subject-color) 60%, #475569);
-  background-color: color-mix(in srgb, var(--subject-color) 20%, #0f172a);
+  background-color: color-mix(in srgb, var(--subject-color) 18%, #020617);
   color: #f8fafc;
 }
 </style>

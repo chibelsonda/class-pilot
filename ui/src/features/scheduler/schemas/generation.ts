@@ -1,18 +1,21 @@
 import { z } from 'zod';
 
 const nullableUuid = z.preprocess(
-  (value) => (value === '' || value === undefined ? null : value),
+  (value: string | null | undefined) => (value === '' || value === undefined ? null : value),
   z.string().uuid().nullable(),
 );
 
-export const generationSettingsSchema = z
-  .object({
-    seed: z.coerce.number().int().min(-2147483648).max(2147483647),
-    time_limit_ms: z.coerce
-      .number()
-      .int()
-      .min(1000, 'Use at least one second')
-      .max(300000, 'Use at most five minutes'),
+export const solverSettingsSchema = z.object({
+  seed: z.coerce.number().int().min(-2147483648).max(2147483647),
+  time_limit_ms: z.coerce
+    .number()
+    .int()
+    .min(1000, 'Use at least one second')
+    .max(300000, 'Use at most five minutes'),
+});
+
+export const generationSettingsSchema = solverSettingsSchema
+  .extend({
     base_schedule_version_uuid: nullableUuid.default(null),
     regeneration_scope: z.enum(['full', 'teacher', 'section']).default('full'),
     scope_resource_uuid: nullableUuid.default(null),

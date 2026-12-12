@@ -606,8 +606,9 @@ function formatDate(value: string | null): string {
               }}
             </td>
             <td class="px-5 py-4 text-slate-600 dark:text-slate-300">
-              {{ plan.max_teachers }} teachers · {{ plan.max_sections }} sections ·
-              {{ plan.max_users }} users
+              {{ plan.entitlements.max_teachers?.limit ?? '—' }} teachers ·
+              {{ plan.entitlements.max_sections?.limit ?? '—' }} sections ·
+              {{ plan.entitlements.max_users?.limit ?? '—' }} users
             </td>
             <td class="px-5 py-4">
               <StatusBadge :tone="plan.is_active ? 'success' : 'neutral'">

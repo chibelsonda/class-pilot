@@ -1,10 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const mocks = vi.hoisted(() => ({ update: vi.fn() }));
+const mocks = vi.hoisted(() => ({ update: vi.fn(), transition: vi.fn() }));
 
-vi.mock('./workflowApi', () => ({ updateScheduleEntry: mocks.update }));
+vi.mock('./workflowApi', () => ({
+  updateScheduleEntry: mocks.update,
+  transitionScheduleVersion: mocks.transition,
+}));
 
-import { updateScheduleEntry } from './workflowService';
+import { submitReviewDecision, updateScheduleEntry } from './workflowService';
 
 const schoolUuid = '10000000-0000-4000-8000-000000000001';
 const scheduleVersionUuid = '20000000-0000-4000-8000-000000000001';
@@ -32,6 +35,21 @@ describe('timetable workflow API', () => {
       entryUuid,
       timeSlotUuid,
       roomUuid,
+    });
+  });
+
+  it('sends approval with the selected draft UUID and its expected revision', async () => {
+    await submitReviewDecision(schoolUuid, scheduleVersionUuid, 4, {
+      action: 'approve',
+      comment: 'Reviewed the timetable',
+    });
+
+    expect(mocks.transition).toHaveBeenCalledWith({
+      schoolUuid,
+      scheduleVersionUuid,
+      expectedRevision: 4,
+      action: 'approve',
+      comment: 'Reviewed the timetable',
     });
   });
 });

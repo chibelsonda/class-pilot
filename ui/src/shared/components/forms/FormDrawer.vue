@@ -15,10 +15,10 @@ const props = withDefaults(
   defineProps<{
     open: boolean;
     title: string;
-    description?: string;
+    description?: string | null | undefined;
     closeDisabled?: boolean;
   }>(),
-  { description: undefined, closeDisabled: false },
+  { description: null, closeDisabled: false },
 );
 
 const emit = defineEmits<{ close: [] }>();

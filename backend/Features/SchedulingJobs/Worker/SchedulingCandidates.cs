@@ -11,20 +11,19 @@ public static class SchedulingCandidates
         var assignments = problem.Assignments.ToDictionary(item => item.Uuid);
         var meetings = problem.Assignments
             .SelectMany(assignment => Enumerable.Range(0, assignment.MeetingsPerWeek)
-                .Select(index => new Meeting(assignment.Uuid, index, assignment.TeacherUuid, assignment.SubjectUuid,
-                    assignment.SectionResourceUuids, assignment.AllowedTimeSlotUuids, assignment.StudentCount,
-                    assignment.RequiredRoomType, assignment.PreferredRoomUuid, assignment.MeetingDurationMinutes,
-                    assignment.ConsecutivePeriods)))
+                .Select(index => MeetingFor(assignment, index)))
             .ToArray();
 
         ValidateReferences(problem, teachers, rooms, slots, assignments, meetings);
         var locked = problem.LockedEntries.ToDictionary(item => (item.AssignmentUuid, item.MeetingIndex));
+        var placementOptions = meetings.GroupBy(meeting => meeting.AssignmentUuid).ToDictionary(
+            group => group.Key, group => CandidatesFor(problem, group.First(), teachers, rooms));
         var candidates = meetings.ToDictionary(
             meeting => (meeting.AssignmentUuid, meeting.MeetingIndex),
-            meeting => (IReadOnlyList<Candidate>)CandidatesFor(problem, meeting, teachers, rooms, slots)
-                .Where(candidate => !locked.TryGetValue((meeting.AssignmentUuid, meeting.MeetingIndex), out var entry)
-                    || (candidate.RoomUuid == entry.RoomUuid && candidate.TimeSlotUuid == entry.TimeSlotUuid))
-                .ToArray());
+            meeting => locked.TryGetValue((meeting.AssignmentUuid, meeting.MeetingIndex), out var entry)
+                ? placementOptions[meeting.AssignmentUuid].Where(candidate =>
+                    candidate.RoomUuid == entry.RoomUuid && candidate.TimeSlotUuid == entry.TimeSlotUuid).ToArray()
+                : placementOptions[meeting.AssignmentUuid]);
         return (meetings, candidates);
     }
 
@@ -47,14 +46,31 @@ public static class SchedulingCandidates
         return false;
     }
 
-    private static IReadOnlyList<Candidate> CandidatesFor(
+    public static bool HasPlacement(SchedulingProblem problem, AssignmentSnapshot assignment)
+    {
+        var teacher = problem.Teachers.FirstOrDefault(item => item.Uuid == assignment.TeacherUuid);
+        return teacher is not null && CandidatesFor(problem, MeetingFor(assignment, 0),
+            new Dictionary<Guid, TeacherSnapshot> { [teacher.Uuid] = teacher },
+            problem.Rooms.ToDictionary(room => room.Uuid)).Count > 0;
+    }
+
+    internal static Meeting MeetingFor(AssignmentSnapshot assignment, int index) =>
+        new(assignment.Uuid, index, assignment.TeacherUuid, assignment.SubjectUuid,
+            assignment.SectionResourceUuids, assignment.AllowedTimeSlotUuids, assignment.StudentCount,
+            assignment.RequiredRoomType, assignment.PreferredRoomUuid, assignment.MeetingDurationMinutes,
+            assignment.ConsecutivePeriods);
+
+    internal static IReadOnlyList<Candidate> CandidatesFor(
         SchedulingProblem problem,
         Meeting meeting,
         IReadOnlyDictionary<Guid, TeacherSnapshot> teachers,
         IReadOnlyDictionary<Guid, RoomSnapshot> rooms,
-        IReadOnlyDictionary<Guid, TimeSlotSnapshot> slots)
+        Guid? requiredAnchor = null)
     {
-        if (!teachers.TryGetValue(meeting.TeacherUuid, out var teacher)) return [];
+        if (!teachers.TryGetValue(meeting.TeacherUuid, out var teacher)
+            || !teacher.QualifiedSubjectUuids.Contains(meeting.SubjectUuid)
+            || meeting.ConsecutivePeriods > problem.Policy.MaxConsecutivePeriods
+            || meeting.DurationMinutes > teacher.MaxDailyMinutes) return [];
         var allowed = meeting.AllowedTimeSlotUuids.ToHashSet();
         var instructional = problem.TimeSlots
             .Where(slot => slot.IsInstructional && allowed.Contains(slot.Uuid))
@@ -70,6 +86,7 @@ public static class SchedulingCandidates
         var blocks = new List<IReadOnlyList<TimeSlotSnapshot>>();
         foreach (var first in instructional)
         {
+            if (requiredAnchor is Guid anchor && first.Uuid != anchor) continue;
             var block = new List<TimeSlotSnapshot> { first };
             while (block.Count < meeting.ConsecutivePeriods)
             {
@@ -91,8 +108,7 @@ public static class SchedulingCandidates
             var last = block[^1];
             foreach (var room in rooms.Values)
             {
-                if (room.Capacity < meeting.StudentCount
-                    || (meeting.RequiredRoomType is not null && !string.Equals(room.RoomType, meeting.RequiredRoomType, StringComparison.OrdinalIgnoreCase))
+                if (!RoomFits(room.RoomType, room.Capacity, meeting.RequiredRoomType, meeting.StudentCount)
                     || !CoveredByWindows(first.Day, first.StartMinute, last.EndMinute, room.Availability)) continue;
                 result.Add(new Candidate(first.Uuid, block.Select(item => item.Uuid).ToArray(), room.Uuid,
                     first.Day, first.StartMinute, last.EndMinute));
@@ -100,6 +116,10 @@ public static class SchedulingCandidates
         }
         return result.OrderBy(item => item.Day).ThenBy(item => item.StartMinute).ThenBy(item => item.RoomUuid).ThenBy(item => item.TimeSlotUuid).ToArray();
     }
+
+    internal static bool RoomFits(string roomType, int capacity, string? requiredType, int students) =>
+        capacity >= students && (string.IsNullOrEmpty(requiredType)
+            || string.Equals(roomType, requiredType, StringComparison.OrdinalIgnoreCase));
 
     private static bool CoversAvailability(TimeSlotSnapshot first, TimeSlotSnapshot last, IEnumerable<AvailabilityWindow> windows) =>
         windows.Any(window => window.Day == first.Day && Covers(window.StartMinute, window.EndMinute, first.StartMinute, last.EndMinute));

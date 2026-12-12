@@ -17,7 +17,7 @@ withDefaults(
     embedded?: boolean;
   }>(),
   {
-    totalLabel: undefined,
+    totalLabel: '',
     page: 1,
     totalPages: 1,
     embedded: false,

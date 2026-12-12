@@ -37,15 +37,15 @@ export interface ScheduleComparison {
 
 export interface ScheduleReportContext {
   schoolName: string;
-  schoolCode?: string | null;
-  schoolYearName?: string | null;
+  schoolCode?: string | null | undefined;
+  schoolYearName?: string | null | undefined;
   termName: string;
   versionLabel: string;
-  versionStatus?: string;
-  revision?: number;
+  versionStatus?: string | undefined;
+  revision?: number | undefined;
   viewLabel?: string;
   resourceName?: string;
-  resourceDetail?: string;
+  resourceDetail?: string | undefined;
   generatedAt?: string;
 }
 

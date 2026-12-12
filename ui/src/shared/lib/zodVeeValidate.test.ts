@@ -7,7 +7,7 @@ describe('toTypedSchema', () => {
     const schema = z.object({
       display_name: z.string().min(2),
       quantity: z.coerce.number().min(1).max(10),
-      category: z.enum(['primary', 'secondary']),
+      category: z.preprocess((value) => value, z.enum(['primary', 'secondary'])),
       note: z.string().max(3),
     });
 
@@ -28,11 +28,11 @@ describe('toTypedSchema', () => {
 
   it('uses required and numeric messages for invalid input types', async () => {
     const schema = z.object({
-      name: z.string(),
-      sequence: z.number(),
+      name: z.preprocess((value) => value, z.string()),
+      sequence: z.preprocess((value) => value, z.number()),
     });
 
-    const result = await toTypedSchema(schema).parse({ sequence: 'not-a-number' });
+    const result = await toTypedSchema(schema).parse({ name: undefined, sequence: 'not-a-number' });
 
     expect(result.errors).toEqual([
       { path: 'name', errors: ['Name is required'] },

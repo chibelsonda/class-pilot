@@ -179,9 +179,6 @@ export function buildTimetableTimelineLayouts<
       entry,
       lane,
       laneCount: 0,
-      line: 0,
-      column: 0,
-      lineCount: 0,
       topMinutes: entry.starts_at_minute,
       durationMinutes: Math.max(1, entry.ends_at_minute - entry.starts_at_minute),
     });

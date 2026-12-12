@@ -164,11 +164,10 @@ public sealed class SubstitutionsApiFlowTests
             SchoolId = schoolId,
             AcademicTermId = term.Id,
             VersionNumber = versionNumber,
-            Status = "published",
+            Status = "draft",
             Revision = 1,
             GenerationMetadata = "{}",
             CreatedBy = createdBy,
-            PublishedAt = now,
             CreatedAt = now,
             UpdatedAt = now
         };
@@ -191,6 +190,9 @@ public sealed class SubstitutionsApiFlowTests
             UpdatedAt = now
         };
         dbContext.ScheduleEntries.Add(entry);
+        await dbContext.SaveChangesAsync();
+        version.Status = "published";
+        version.PublishedAt = now;
         await dbContext.SaveChangesAsync();
         return entry.Uuid;
     }

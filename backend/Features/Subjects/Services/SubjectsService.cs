@@ -16,7 +16,7 @@ public sealed class SubjectsService(AppDbContext dbContext, TenantDbAccess tenan
         AuthenticatedUser user, Guid schoolUuid, Guid? subjectUuid,
         SaveSubjectRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         long? departmentId = null;
         if (request.DepartmentUuid.HasValue)
         {
@@ -50,7 +50,7 @@ public sealed class SubjectsService(AppDbContext dbContext, TenantDbAccess tenan
 
     public async Task ArchiveAsync(AuthenticatedUser user, Guid schoolUuid, Guid subjectUuid, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var subject = await dbContext.Subjects.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == subjectUuid, cancellationToken)
             ?? throw new AppException("Subject was not found in this school.", System.Net.HttpStatusCode.NotFound);

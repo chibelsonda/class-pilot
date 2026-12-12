@@ -31,7 +31,6 @@ vi.mock('../services/schoolProfileService', () => ({
 }));
 
 import SettingsPage from './SettingsPage.vue';
-import { LIVE_UPDATES_STORAGE_KEY } from '../composables/useLiveUpdatesPreference';
 
 const mounted: Array<{ wrapper: VueWrapper; queryClient: QueryClient }> = [];
 
@@ -124,21 +123,5 @@ describe('SettingsPage local backend', () => {
     expect(logoDropzone.text()).toContain('Selected: school-logo.png');
 
     wrapper.unmount();
-  });
-});
-
-describe('SettingsPage live collaboration preference', () => {
-  it('lets the user disable live updates and persists the choice', async () => {
-    const wrapper = mountPage();
-    await flushPromises();
-
-    const liveUpdatesSwitch = wrapper.get('[role="switch"]');
-    expect(liveUpdatesSwitch.attributes('aria-checked')).toBe('true');
-
-    await liveUpdatesSwitch.trigger('click');
-
-    expect(liveUpdatesSwitch.attributes('aria-checked')).toBe('false');
-    expect(wrapper.text()).toContain('Disabled');
-    expect(localStorage.getItem(LIVE_UPDATES_STORAGE_KEY)).toBe('false');
   });
 });

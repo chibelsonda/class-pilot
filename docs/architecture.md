@@ -10,7 +10,7 @@ enforces authentication and tenant ownership, and persists through EF Core again
 Vue feature modules
   ├─ TanStack Vue Query → ASP.NET Core UUID-only HTTP API
   ├─ Pinia → local session/context/UI state
-  └─ Scheduler adapter → Web Worker → pure TypeScript engine
+  └─ Synthetic fixture → Web Worker → pure TypeScript engine
                                       └─ independent validator
 
 ASP.NET Core HTTP API → EF Core entities/configurations → PostgreSQL BIGINT tables
@@ -22,7 +22,9 @@ Leased generation job → ASP.NET hosted CP-SAT worker → independent worker va
                                             → authorized PostgreSQL finalization
 ```
 
-Migration `202612010022` provides a leased generation-job queue for the ASP.NET/OR-Tools worker. The queue stores an immutable UUID-only solver snapshot and separates feasible-result staging from authorized transactional persistence. Migrations `202612010023` and `202612010024` add bounded staged-placement previews and UUID-only movable-baseline placements. The browser can queue, monitor, cancel, review, and explicitly finalize jobs through right-side panels when the deployment availability flag is enabled.
+The generation queue stores a UUID-only snapshot and publishes job status to the scheduling page.
+Opening a ready result finalizes the draft through the API and navigates to that version in the
+timetable. The same queue serves standard and advanced generation.
 
 The worker is hosted inside the ASP.NET process and is enabled with `Scheduling__Worker__Enabled=true`.
 It renews leases, propagates cancellation into CP-SAT, rejects a lease/snapshot tenant mismatch,
@@ -68,7 +70,11 @@ platform-administration shell mirrors the `wide` cap.
 
 ## Scheduling flow
 
-Input is schema-validated, assignments expand into meetings, time/room candidates are pruned, locked entries are registered, and backtracking chooses the meeting with the fewest currently valid candidates. Occupancy and load constraints reject invalid candidates. The best complete or partial result is returned with a truthful terminal state and passed through an independent validator.
+The API builds a term snapshot and uses the solver's candidate rules for readiness and placement
+validation. Generation and write workflows lock the term while checking its input revision. Draft
+edits validate the complete proposed set of placements and PostgreSQL derives resource bookings
+from the changed entries transactionally. The timetable keeps an optimistic edit revision for
+concurrent editors.
 
 ## Trust boundaries
 

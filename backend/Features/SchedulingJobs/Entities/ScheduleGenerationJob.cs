@@ -16,6 +16,8 @@ public sealed class ScheduleGenerationJob
     public int Seed { get; set; }
     public int TimeLimitMs { get; set; }
     public int ExpectedMeetingCount { get; set; }
+    public long? InputRevision { get; set; }
+    public bool UseAdvancedSolver { get; set; } = true;
     public string ProblemSnapshot { get; set; } = "{}";
     public long? BaselineScheduleVersionId { get; set; }
     public string RegenerationScope { get; set; } = "full";

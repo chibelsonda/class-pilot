@@ -28,7 +28,7 @@ public sealed class AcademicConfigurationService(AppDbContext dbContext, TenantD
         AuthenticatedUser user, Guid schoolUuid, SaveGradeLevelRequest request,
         CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         ValidateGradeStage(request);
         var grade = request.GradeLevelUuid.HasValue
             ? await dbContext.GradeLevels.SingleOrDefaultAsync(item => item.SchoolId == schoolId
@@ -50,7 +50,7 @@ public sealed class AcademicConfigurationService(AppDbContext dbContext, TenantD
         AuthenticatedUser user, Guid schoolUuid, Guid gradeLevelUuid,
         CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var grade = await dbContext.GradeLevels.SingleOrDefaultAsync(item => item.SchoolId == schoolId
             && item.Uuid == gradeLevelUuid && item.ArchivedAt == null, cancellationToken)
             ?? throw new AppException("The grade level was not found.", HttpStatusCode.NotFound);
@@ -69,7 +69,7 @@ public sealed class AcademicConfigurationService(AppDbContext dbContext, TenantD
         AuthenticatedUser user, Guid schoolUuid, SaveCurriculumRequest request,
         CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         ValidateCurriculum(request);
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
         var curriculum = request.CurriculumUuid.HasValue
@@ -121,7 +121,7 @@ public sealed class AcademicConfigurationService(AppDbContext dbContext, TenantD
         AuthenticatedUser user, Guid schoolUuid, Guid curriculumUuid,
         CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var curriculum = await dbContext.Curricula.SingleOrDefaultAsync(item => item.SchoolId == schoolId
             && item.Uuid == curriculumUuid && item.ArchivedAt == null, cancellationToken)
             ?? throw new AppException("The curriculum was not found.", HttpStatusCode.NotFound);
@@ -176,7 +176,7 @@ public sealed class AcademicConfigurationService(AppDbContext dbContext, TenantD
         AuthenticatedUser user, Guid schoolUuid, SaveCurriculumRequirementRequest request,
         CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var version = await dbContext.CurriculumVersions.Include(item => item.Curriculum)
             .SingleOrDefaultAsync(item => item.SchoolId == schoolId && item.Uuid == request.VersionUuid
                 && item.Curriculum.ArchivedAt == null, cancellationToken)
@@ -218,7 +218,7 @@ public sealed class AcademicConfigurationService(AppDbContext dbContext, TenantD
         AuthenticatedUser user, Guid schoolUuid, Guid requirementUuid,
         CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var requirement = await dbContext.CurriculumRequirements.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == requirementUuid && item.ArchivedAt == null,
             cancellationToken)
@@ -293,7 +293,7 @@ public sealed class AcademicConfigurationService(AppDbContext dbContext, TenantD
         AuthenticatedUser user, Guid schoolUuid, SaveLearningGroupRequest request,
         CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var schoolYear = await dbContext.SchoolYears.SingleOrDefaultAsync(year =>
             year.SchoolId == schoolId && year.Uuid == request.SchoolYearUuid
             && year.ArchivedAt == null, cancellationToken)
@@ -363,7 +363,7 @@ public sealed class AcademicConfigurationService(AppDbContext dbContext, TenantD
         AuthenticatedUser user, Guid schoolUuid, Guid learningGroupUuid,
         CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var group = await dbContext.LearningGroups.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == learningGroupUuid && item.ArchivedAt == null,
             cancellationToken)

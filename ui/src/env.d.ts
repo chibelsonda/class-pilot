@@ -3,7 +3,8 @@
 interface ImportMetaEnv {
   readonly VITE_APP_NAME?: string;
   readonly VITE_APP_ENV?: string;
-  readonly VITE_BROWSER_SOLVER_AVAILABLE?: string;
+  readonly VITE_SERVER_GENERATION_AVAILABLE?: string;
+  readonly VITE_ADVANCED_SOLVER_AVAILABLE?: string;
   readonly VITE_BACKEND_API_URL?: string;
   readonly VITE_BACKEND_SCHOOLS_ENABLED?: string;
   readonly VITE_BACKEND_DASHBOARD_ENABLED?: string;

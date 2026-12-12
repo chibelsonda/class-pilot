@@ -9,6 +9,7 @@ public sealed class ScheduleVersion
     public int VersionNumber { get; set; }
     public string Status { get; set; } = "draft";
     public int Revision { get; set; } = 1;
+    public long? InputRevision { get; set; }
     public int? Seed { get; set; }
     public string GenerationMetadata { get; set; } = "{}";
     public Guid CreatedBy { get; set; }

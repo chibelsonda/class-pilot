@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
+import { useRoute, useRouter } from 'vue-router';
+import { uuidSchema } from '@/shared/schemas/identifiers';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/vue-query';
 import { useForm } from 'vee-validate';
 import {
@@ -16,7 +18,6 @@ import {
   Upload,
 } from 'lucide-vue-next';
 import { useSchedulerStore } from '@/features/scheduler/stores/scheduler';
-import { syntheticProblem } from '@/features/scheduler/fixtures/syntheticProblem';
 import { listAllSubjects } from '@/features/subjects/services/subjectsApi';
 import { useTeacherPhotoUrls } from '@/features/teachers/composables/useTeacherPhotoUrls';
 import {
@@ -77,6 +78,8 @@ const context = useContextStore();
 const scheduler = useSchedulerStore();
 const queryClient = useQueryClient();
 const toast = useToast();
+const route = useRoute();
+const router = useRouter();
 const selectedVersionUuid = ref('');
 const selectedSubjectUuid = ref('');
 const editingEntry = ref<DisplayEntry | null>(null);
@@ -104,6 +107,7 @@ const isAdministrator = computed(() => roles.value.includes('school_administrato
 const canEdit = computed(() =>
   Boolean(
     selectedVersion.value &&
+    !selectedVersion.value.inputs_stale &&
     (selectedVersion.value.status === 'draft' ||
       selectedVersion.value.status === 'changes_requested') &&
     (isAdministrator.value || roles.value.includes('school_scheduler')),
@@ -139,10 +143,15 @@ const versionsQuery = useQuery({
 });
 
 watch(
-  () => versionsQuery.data.value,
-  (versions) => {
+  [() => versionsQuery.data.value, () => route.query.version],
+  ([versions, requested]) => {
     if (!versions?.length) {
       selectedVersionUuid.value = '';
+      return;
+    }
+    const version = uuidSchema.safeParse(requested);
+    if (version.success && versions.some((item) => item.version_uuid === version.data)) {
+      selectedVersionUuid.value = version.data;
       return;
     }
     if (!versions.some((version) => version.version_uuid === selectedVersionUuid.value)) {
@@ -151,6 +160,12 @@ watch(
   },
   { immediate: true },
 );
+
+async function rememberSelectedVersion(): Promise<void> {
+  await router.replace({
+    query: { ...route.query, version: selectedVersionUuid.value || undefined },
+  });
+}
 
 const entriesQuery = useQuery({
   queryKey: computed(() => ['schedule-entries', schoolUuid.value, selectedVersionUuid.value]),
@@ -234,12 +249,18 @@ const editHistoryQuery = useQuery({
   },
   enabled: computed(() => Boolean(canEdit.value && schoolUuid.value && selectedVersionUuid.value)),
 });
-const assignmentMap = new Map(syntheticProblem.assignments.map((item) => [item.uuid, item]));
-const teacherMap = new Map(syntheticProblem.teachers.map((item) => [item.uuid, item]));
-const roomMap = new Map(syntheticProblem.rooms.map((item) => [item.uuid, item]));
+const assignmentMap = computed(
+  () => new Map(scheduler.fixtureProblem?.assignments.map((item) => [item.uuid, item])),
+);
+const teacherMap = computed(
+  () => new Map(scheduler.fixtureProblem?.teachers.map((item) => [item.uuid, item])),
+);
+const roomMap = computed(
+  () => new Map(scheduler.fixtureProblem?.rooms.map((item) => [item.uuid, item])),
+);
 const fixtureEntries = computed<DisplayEntry[]>(() =>
   (scheduler.latestResult?.entries ?? []).map((entry) => {
-    const assignment = assignmentMap.get(entry.assignment_uuid);
+    const assignment = assignmentMap.value.get(entry.assignment_uuid);
     return {
       entry_uuid: `${entry.assignment_uuid}-${entry.meeting_index}`,
       assignment_uuid: entry.assignment_uuid,
@@ -250,8 +271,8 @@ const fixtureEntries = computed<DisplayEntry[]>(() =>
       subject_name: assignment?.subject_name ?? 'Subject',
       target_uuid: entry.section_uuid,
       target_name: assignment?.section_name ?? 'Section',
-      teacher_name: teacherMap.get(entry.teacher_uuid)?.display_name ?? 'Teacher',
-      room_name: roomMap.get(entry.room_uuid)?.name ?? 'Room',
+      teacher_name: teacherMap.value.get(entry.teacher_uuid)?.display_name ?? 'Teacher',
+      room_name: roomMap.value.get(entry.room_uuid)?.name ?? 'Room',
       room_uuid: entry.room_uuid,
       time_slot_uuid: entry.time_slot_uuid,
       day_of_week: entry.day,
@@ -684,6 +705,7 @@ async function publishSchedule(): Promise<void> {
             id="schedule-version"
             v-model="selectedVersionUuid"
             class="mt-2 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm font-semibold text-slate-900 outline-none focus:border-brand-600 dark:border-slate-700 dark:bg-slate-900 dark:text-white"
+            @change="rememberSelectedVersion"
           >
             <option
               v-for="version in versionsQuery.data.value"
@@ -820,17 +842,32 @@ async function publishSchedule(): Promise<void> {
           <BaseButton variant="secondary" @click="openReview('request_changes')"
             >Request changes</BaseButton
           >
-          <BaseButton @click="openReview('approve')"><ShieldCheck :size="16" />Approve</BaseButton>
+          <BaseButton
+            :disabled="Boolean(selectedVersion.inputs_stale)"
+            @click="openReview('approve')"
+            ><ShieldCheck :size="16" />Approve</BaseButton
+          >
         </template>
         <BaseButton
           v-if="selectedVersion.status === 'approved' && canApprove"
-          :disabled="transitionMutation.isPending.value"
+          :disabled="selectedVersion.inputs_stale || transitionMutation.isPending.value"
           @click="publishSchedule"
         >
           <Upload :size="16" />Publish schedule
         </BaseButton>
       </div>
     </div>
+
+    <p
+      v-if="selectedVersion?.inputs_stale"
+      role="status"
+      class="mt-4 rounded-lg bg-amber-50 p-3 text-sm text-amber-900 dark:bg-amber-950 dark:text-amber-200"
+    >
+      Scheduling inputs have changed since this draft was generated.
+      <RouterLink :to="{ name: 'scheduler' }" class="underline"
+        >Generate a current draft</RouterLink
+      >
+    </p>
 
     <div
       v-if="entriesQuery.isLoading.value"
@@ -850,7 +887,7 @@ async function publishSchedule(): Promise<void> {
         :can-edit="canEdit"
         :compact="scheduleDensity === 'compact'"
         :blocking-entry-uuids="blockingEntryUuids"
-        aria-label="Weekly master timetable. Scroll to view additional times and days."
+        grid-label="Weekly master timetable. Scroll to view additional times and days."
         @move="openEntryEditor"
         @swap="openSwapEditor"
       />

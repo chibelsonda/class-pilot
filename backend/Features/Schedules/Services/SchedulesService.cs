@@ -7,7 +7,9 @@ using ClassPilot.Api.Data;
 using ClassPilot.Api.Features.Schedules.Entities;
 using ClassPilot.Api.Features.Schedules.Requests;
 using ClassPilot.Api.Features.Schedules.Responses;
-using ClassPilot.Api.Features.SchedulingInputs.Entities;
+using ClassPilot.Api.Features.SchedulingJobs.Services;
+using ClassPilot.Api.Features.SchedulingJobs.Worker;
+using ClassPilot.Api.Features.Schools.Entities;
 using ClassPilot.Api.Features.Teachers.Entities;
 using ClassPilot.Api.Features.Notifications.Services;
 using Microsoft.EntityFrameworkCore;
@@ -17,15 +19,19 @@ namespace ClassPilot.Api.Features.Schedules.Services;
 public sealed class SchedulesService(
     AppDbContext dbContext,
     TenantDbAccess tenant,
-    NotificationsService notifications)
+    NotificationsService notifications,
+    SchedulingRevisions revisions,
+    SchedulingSnapshotBuilder snapshots)
 {
     public async Task<IReadOnlyList<ScheduleVersionResponse>> ListVersionsAsync(
         AuthenticatedUser user, Guid schoolUuid, Guid academicTermUuid, CancellationToken cancellationToken)
     {
         var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
-        var termId = await RequireTermIdAsync(schoolId, academicTermUuid, cancellationToken);
+        var term = await dbContext.AcademicTerms.AsNoTracking().SingleOrDefaultAsync(item =>
+            item.SchoolId == schoolId && item.Uuid == academicTermUuid && item.ArchivedAt == null, cancellationToken)
+            ?? throw new AppException("Academic term was not found in this school.", HttpStatusCode.NotFound);
         var versions = await dbContext.ScheduleVersions.AsNoTracking()
-            .Where(version => version.SchoolId == schoolId && version.AcademicTermId == termId)
+            .Where(version => version.SchoolId == schoolId && version.AcademicTermId == term.Id)
             .OrderByDescending(version => version.VersionNumber)
             .Select(version => new
             {
@@ -33,6 +39,7 @@ public sealed class SchedulesService(
                 version.VersionNumber,
                 version.Status,
                 version.Revision,
+                version.InputRevision,
                 version.Seed,
                 EntryCount = version.Entries.LongCount(),
                 version.CreatedAt,
@@ -47,7 +54,8 @@ public sealed class SchedulesService(
             version.Seed,
             version.EntryCount,
             ToDateTimeOffset(version.CreatedAt),
-            version.PublishedAt.HasValue ? ToDateTimeOffset(version.PublishedAt.Value) : null)).ToArray();
+            version.PublishedAt.HasValue ? ToDateTimeOffset(version.PublishedAt.Value) : null,
+            version.Status is not ("published" or "archived") && version.InputRevision != term.SchedulingInputRevision)).ToArray();
     }
 
     public async Task<IReadOnlyList<ScheduleEntryResponse>> ListEntriesAsync(
@@ -175,14 +183,6 @@ public sealed class SchedulesService(
             ToDateTimeOffset(review.CreatedAt))).ToArray();
     }
 
-    private async Task<long> RequireTermIdAsync(
-        long schoolId, Guid termUuid, CancellationToken cancellationToken) =>
-        await dbContext.AcademicTerms
-            .Where(term => term.SchoolId == schoolId && term.Uuid == termUuid && term.ArchivedAt == null)
-            .Select(term => (long?)term.Id)
-            .SingleOrDefaultAsync(cancellationToken)
-        ?? throw new AppException("Academic term was not found in this school.", HttpStatusCode.BadRequest);
-
     private static ScheduleEntryResponse ToEntryResponse(ScheduleEntry entry)
     {
         var slot = entry.ScheduleTimeSlot
@@ -223,180 +223,116 @@ public sealed class SchedulesService(
         AuthenticatedUser user, Guid schoolUuid, Guid scheduleVersionUuid, Guid entryUuid,
         UpdateScheduleEntryRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(
-            System.Data.IsolationLevel.Serializable, cancellationToken);
-        var version = await RequireEditableVersionAsync(
-            schoolId, scheduleVersionUuid, request.ExpectedRevision, cancellationToken);
-        var entry = await dbContext.ScheduleEntries
-            .Include(item => item.TeachingAssignment).ThenInclude(assignment => assignment.Teacher)
-            .Include(item => item.TeachingAssignment).ThenInclude(assignment => assignment.Subject)
-            .Include(item => item.TeachingAssignment).ThenInclude(assignment => assignment.Section)
-            .Include(item => item.TeachingAssignment).ThenInclude(assignment => assignment.LearningGroup)
-            .Include(item => item.ScheduleTimeSlot)
-            .Include(item => item.Room)
-            .SingleOrDefaultAsync(item => item.SchoolId == schoolId
-                && item.ScheduleVersionId == version.Id && item.Uuid == entryUuid, cancellationToken)
-            ?? throw new AppException("Schedule entry was not found in this version.", HttpStatusCode.NotFound);
-        if (entry.IsLocked)
-            throw new AppException("Locked schedule entries cannot be moved.");
-        var targetSlot = await dbContext.ScheduleTimeSlots.AsNoTracking()
-            .SingleOrDefaultAsync(slot => slot.SchoolId == schoolId
-                && slot.AcademicTermId == version.AcademicTermId
-                && slot.Uuid == request.TimeSlotUuid && slot.SlotType == "instructional"
-                && slot.IsActive && slot.ArchivedAt == null, cancellationToken)
-            ?? throw new AppException("Select an active instructional time slot.");
-        var targetRoom = await dbContext.Rooms.AsNoTracking()
-            .SingleOrDefaultAsync(room => room.SchoolId == schoolId && room.Uuid == request.RoomUuid
-                && room.IsActive, cancellationToken)
-            ?? throw new AppException("Select an active room.");
-        var block = await RequireValidBlockAsync(version.AcademicTermId, targetSlot, entry.TeachingAssignment,
-            cancellationToken);
-        await ValidatePlacementAsync(version, entry, targetRoom, block, [entry.Id], cancellationToken);
-
-        var beforeSlot = entry.ScheduleTimeSlot
-            ?? throw new AppException("Schedule entry is missing its time slot.");
-        var beforeState = SerializeStates([new EntryPlacement(entry.Uuid, beforeSlot.Uuid, entry.Room.Uuid)]);
-        var afterState = SerializeStates([new EntryPlacement(entry.Uuid, targetSlot.Uuid, targetRoom.Uuid)]);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var term = await revisions.LockVersionTermAsync(schoolId, scheduleVersionUuid, cancellationToken);
+        var version = await RequireEditableVersionAsync(term, scheduleVersionUuid, request.ExpectedRevision, cancellationToken);
+        var entries = await LoadEditableEntriesAsync(version, cancellationToken);
+        var entry = RequireEntry(entries, entryUuid);
+        var before = ToPlacement(entry);
+        var after = new EntryPlacement(entry.Uuid, request.TimeSlotUuid, request.RoomUuid);
         var now = DateTime.UtcNow;
-        await SupersedeRedoOperationsAsync(version.Id, now, cancellationToken);
-        entry.RoomId = targetRoom.Id;
-        entry.ScheduleTimeSlotId = targetSlot.Id;
-        entry.DayOfWeek = block.DayOfWeek;
-        entry.StartsAtMinute = block.StartsAtMinute;
-        entry.EndsAtMinute = block.EndsAtMinute;
-        entry.UpdatedAt = now;
-        version.Revision++;
-        version.UpdatedAt = now;
-        var operation = new ScheduleEditOperation
-        {
-            SchoolId = schoolId,
-            ScheduleVersionId = version.Id,
-            ActorUserId = user.UserId,
-            OperationType = "move",
-            BeforeState = beforeState,
-            AfterState = afterState,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-        dbContext.ScheduleEditOperations.Add(operation);
-        AddRevisionEvent(version, now);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await ApplyEditAsync(term, version, entries, [after], now, cancellationToken);
+        var operation = await RecordOperationAsync(version, user.UserId, "move", [before], [after], now, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return new ScheduleEntryMutationResponse(entry.Uuid, version.Revision, operation.Uuid);
+        return new(entry.Uuid, version.Revision, operation.Uuid);
     }
 
     private async Task<ScheduleVersion> RequireEditableVersionAsync(
-        long schoolId, Guid scheduleVersionUuid, int expectedRevision,
-        CancellationToken cancellationToken)
+        AcademicTerm term, Guid scheduleVersionUuid, int expectedRevision, CancellationToken cancellationToken)
     {
-        var version = await dbContext.ScheduleVersions.SingleOrDefaultAsync(item =>
-            item.SchoolId == schoolId && item.Uuid == scheduleVersionUuid, cancellationToken)
-            ?? throw new AppException("Schedule version was not found in this school.", HttpStatusCode.NotFound);
+        var version = await dbContext.ScheduleVersions.SingleAsync(item =>
+            item.SchoolId == term.SchoolId && item.AcademicTermId == term.Id && item.Uuid == scheduleVersionUuid, cancellationToken);
         if (version.Revision != expectedRevision)
             throw new AppException("The schedule changed in another session; reload before editing.", HttpStatusCode.Conflict);
         if (version.Status is not ("draft" or "changes_requested"))
             throw new AppException("Only draft or changes-requested schedules can be edited.");
+        SchedulingRevisions.RequireCurrent(term, version.InputRevision);
         return version;
     }
 
-    private async Task<TimeBlock> RequireValidBlockAsync(
-        long academicTermId, ScheduleTimeSlot firstSlot, TeachingAssignment assignment,
-        CancellationToken cancellationToken)
+    private async Task<Dictionary<Guid, ScheduleEntry>> LoadEditableEntriesAsync(
+        ScheduleVersion version, CancellationToken cancellationToken) =>
+        await dbContext.ScheduleEntries
+            .Include(entry => entry.TeachingAssignment)
+            .Include(entry => entry.ScheduleTimeSlot).Include(entry => entry.Room)
+            .Where(entry => entry.SchoolId == version.SchoolId && entry.ScheduleVersionId == version.Id)
+            .ToDictionaryAsync(entry => entry.Uuid, cancellationToken);
+
+    private static ScheduleEntry RequireEntry(IReadOnlyDictionary<Guid, ScheduleEntry> entries, Guid uuid) =>
+        entries.GetValueOrDefault(uuid) ?? throw new AppException(
+            "Schedule entry was not found in this version.", HttpStatusCode.NotFound);
+
+    private static EntryPlacement ToPlacement(ScheduleEntry entry) => new(
+        entry.Uuid, entry.ScheduleTimeSlot?.Uuid ?? throw new AppException("Schedule entry is missing its time slot."),
+        entry.Room.Uuid);
+
+    private async Task ApplyEditAsync(
+        AcademicTerm term, ScheduleVersion version, IReadOnlyDictionary<Guid, ScheduleEntry> entries,
+        IReadOnlyList<EntryPlacement> proposed, DateTime now, CancellationToken cancellationToken)
     {
-        var slots = await dbContext.ScheduleTimeSlots.AsNoTracking()
-            .Where(slot => slot.SchoolId == firstSlot.SchoolId
-                && slot.AcademicTermId == academicTermId && slot.ShiftId == firstSlot.ShiftId
-                && slot.DayOfWeek == firstSlot.DayOfWeek && slot.SlotType == "instructional"
-                && slot.IsActive && slot.ArchivedAt == null
-                && slot.StartsAtMinute >= firstSlot.StartsAtMinute)
-            .OrderBy(slot => slot.StartsAtMinute)
-            .Take(Math.Max(assignment.ConsecutivePeriods, (short)1))
-            .ToListAsync(cancellationToken);
-        var requiredPeriods = Math.Max(assignment.ConsecutivePeriods, (short)1);
-        if (slots.Count != requiredPeriods
-            || slots[0].StartsAtMinute != firstSlot.StartsAtMinute
-            || slots[^1].EndsAtMinute - slots[0].StartsAtMinute != assignment.MeetingDurationMinutes
-            || slots.Sum(slot => slot.EndsAtMinute - slot.StartsAtMinute)
-                != assignment.MeetingDurationMinutes
-            || slots.Zip(slots.Skip(1), (first, second) =>
-                first.EndsAtMinute == second.StartsAtMinute).Any(value => !value))
+        foreach (var placement in proposed)
         {
-            throw new AppException("Time slot does not begin a valid consecutive block for the assignment.");
+            if (RequireEntry(entries, placement.EntryUuid).IsLocked)
+                throw new AppException("Locked schedule entries cannot be moved.");
         }
-        return new TimeBlock(firstSlot.DayOfWeek, slots[0].StartsAtMinute, slots[^1].EndsAtMinute,
-            firstSlot.ShiftId);
+        var changes = proposed.ToDictionary(item => item.EntryUuid);
+        var finalPlacements = entries.Values.Select(entry =>
+        {
+            var placement = changes.GetValueOrDefault(entry.Uuid) ?? ToPlacement(entry);
+            return new SchedulingResultValidator.Placement(entry.TeachingAssignment.Uuid, entry.MeetingIndex,
+                placement.RoomUuid, placement.TimeSlotUuid, entry.IsLocked, SlotBlock: null);
+        }).ToArray();
+        var problem = await snapshots.BuildAsync(term.SchoolId, term, version.Seed ?? 0, 15_000,
+            cancellationToken, version.Id);
+        IReadOnlyList<SchedulingResultValidator.ValidatedPlacement> validated;
+        try
+        {
+            validated = SchedulingResultValidator.Validate(problem, finalPlacements, requireComplete: true);
+        }
+        catch (SchedulingContractException exception)
+        {
+            throw new AppException(exception.Message);
+        }
+        var byMeeting = validated.ToDictionary(item => (item.Request.AssignmentUuid, item.Request.MeetingIndex));
+        var targetRooms = proposed.Select(item => item.RoomUuid).Distinct().ToArray();
+        var roomIds = await dbContext.Rooms.AsNoTracking().Where(item =>
+            item.SchoolId == version.SchoolId && targetRooms.Contains(item.Uuid))
+            .ToDictionaryAsync(item => item.Uuid, item => item.Id, cancellationToken);
+        var targetSlots = proposed.Select(item => item.TimeSlotUuid).Distinct().ToArray();
+        var slotIds = await dbContext.ScheduleTimeSlots.AsNoTracking().Where(item =>
+            item.SchoolId == version.SchoolId && item.AcademicTermId == term.Id && targetSlots.Contains(item.Uuid))
+            .ToDictionaryAsync(item => item.Uuid, item => item.Id, cancellationToken);
+        foreach (var placement in proposed)
+        {
+            var entry = entries[placement.EntryUuid];
+            var candidate = byMeeting[(entry.TeachingAssignment.Uuid, entry.MeetingIndex)].Candidate;
+            entry.RoomId = roomIds[placement.RoomUuid];
+            entry.ScheduleTimeSlotId = slotIds[placement.TimeSlotUuid];
+            entry.DayOfWeek = checked((short)candidate.Day);
+            entry.StartsAtMinute = checked((short)candidate.StartMinute);
+            entry.EndsAtMinute = checked((short)candidate.EndMinute);
+            entry.UpdatedAt = now;
+        }
+        version.Revision++;
+        version.UpdatedAt = now;
+        AddRevisionEvent(version, now);
     }
 
-    private async Task ValidatePlacementAsync(
-        ScheduleVersion version, ScheduleEntry entry, ClassPilot.Api.Features.Rooms.Entities.Room room,
-        TimeBlock block, IReadOnlyCollection<long> excludedEntryIds, CancellationToken cancellationToken)
+    private async Task<ScheduleEditOperation> RecordOperationAsync(
+        ScheduleVersion version, Guid actorUuid, string kind, IReadOnlyList<EntryPlacement> before,
+        IReadOnlyList<EntryPlacement> after, DateTime now, CancellationToken cancellationToken)
     {
-        var assignment = entry.TeachingAssignment;
-        var requiredRoomType = string.IsNullOrWhiteSpace(assignment.RequiredRoomType)
-            ? assignment.Subject.RequiredRoomType : assignment.RequiredRoomType;
-        var sectionIds = await GetSectionIdsAsync(assignment, cancellationToken);
-        if (sectionIds.Count > 0)
+        await SupersedeRedoOperationsAsync(version.Id, now, cancellationToken);
+        var operation = new ScheduleEditOperation
         {
-            var studentCount = await dbContext.Sections.AsNoTracking()
-                .Where(section => sectionIds.Contains(section.Id))
-                .SumAsync(section => section.StudentCount, cancellationToken);
-            if (room.Capacity < studentCount)
-                throw new AppException("Room capacity is insufficient.");
-            var shiftCount = await dbContext.SectionShiftAssignments.AsNoTracking()
-                .Where(item => item.AcademicTermId == version.AcademicTermId
-                    && sectionIds.Contains(item.SectionId) && item.ShiftId == block.ShiftId)
-                .Select(item => item.SectionId)
-                .Distinct()
-                .CountAsync(cancellationToken);
-            if (shiftCount != sectionIds.Count)
-                throw new AppException("Time slot is outside the section shift.");
-        }
-        if (!string.IsNullOrWhiteSpace(requiredRoomType)
-            && !string.Equals(room.RoomType, requiredRoomType, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new AppException("Room type does not satisfy the assignment requirement.");
-        }
-        var available = await dbContext.TeacherAvailabilityWindows.AsNoTracking().AnyAsync(window =>
-            window.SchoolId == version.SchoolId && window.AcademicTermId == version.AcademicTermId
-            && window.TeacherId == assignment.TeacherId && window.DayOfWeek == block.DayOfWeek
-            && (window.AvailabilityType == "available" || window.AvailabilityType == "preferred")
-            && window.ArchivedAt == null && window.StartsAtMinute <= block.StartsAtMinute
-            && window.EndsAtMinute >= block.EndsAtMinute, cancellationToken);
-        if (!available)
-            throw new AppException("Teacher is unavailable for this time slot.");
-
-        var existingEntries = await dbContext.ScheduleEntries.AsNoTracking()
-            .Include(item => item.TeachingAssignment)
-            .Where(item => item.SchoolId == version.SchoolId
-                && item.ScheduleVersionId == version.Id && !excludedEntryIds.Contains(item.Id))
-            .ToListAsync(cancellationToken);
-        var targetResources = sectionIds.ToHashSet();
-        foreach (var existing in existingEntries.Where(item =>
-            item.DayOfWeek == block.DayOfWeek
-            && item.StartsAtMinute < block.EndsAtMinute
-            && block.StartsAtMinute < item.EndsAtMinute))
-        {
-            var sameTeacher = existing.TeachingAssignment.TeacherId == assignment.TeacherId;
-            var sameRoom = existing.RoomId == room.Id;
-            var existingSections = await GetSectionIdsAsync(existing.TeachingAssignment, cancellationToken);
-            var sameLearningGroup = assignment.LearningGroupId.HasValue
-                && existing.TeachingAssignment.LearningGroupId == assignment.LearningGroupId;
-            if (sameTeacher || sameRoom || sameLearningGroup
-                || existingSections.Any(targetResources.Contains))
-                throw new AppException("The move conflicts with an existing teacher, room, or section assignment.");
-        }
-    }
-
-    private async Task<HashSet<long>> GetSectionIdsAsync(
-        TeachingAssignment assignment, CancellationToken cancellationToken)
-    {
-        if (assignment.SectionId.HasValue) return [assignment.SectionId.Value];
-        if (!assignment.LearningGroupId.HasValue) return [];
-        return (await dbContext.LearningGroupSections.AsNoTracking()
-            .Where(item => item.LearningGroupId == assignment.LearningGroupId.Value)
-            .Select(item => item.SectionId)
-            .ToListAsync(cancellationToken)).ToHashSet();
+            SchoolId = version.SchoolId, ScheduleVersionId = version.Id, ActorUserId = actorUuid,
+            OperationType = kind, BeforeState = SerializeStates(before), AfterState = SerializeStates(after),
+            CreatedAt = now, UpdatedAt = now
+        };
+        dbContext.ScheduleEditOperations.Add(operation);
+        await dbContext.SaveChangesAsync(cancellationToken);
+        return operation;
     }
 
     private async Task SupersedeRedoOperationsAsync(
@@ -435,95 +371,25 @@ public sealed class SchedulesService(
 
     private sealed record EntryPlacement(Guid EntryUuid, Guid TimeSlotUuid, Guid RoomUuid);
 
-    private sealed record EntryPlacementResult(
-        ScheduleEntry Entry,
-        ScheduleTimeSlot Slot,
-        ClassPilot.Api.Features.Rooms.Entities.Room Room,
-        TimeBlock Block);
-
-    private sealed record TimeBlock(short DayOfWeek, short StartsAtMinute, short EndsAtMinute, long ShiftId);
-
     public async Task<ScheduleSwapResponse> SwapEntriesAsync(
         AuthenticatedUser user, Guid schoolUuid, Guid scheduleVersionUuid, Guid firstEntryUuid,
         SwapScheduleEntriesRequest request, CancellationToken cancellationToken)
     {
         if (firstEntryUuid == request.SecondEntryUuid)
             throw new AppException("Select two different schedule entries.");
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(
-            System.Data.IsolationLevel.Serializable, cancellationToken);
-        var version = await RequireEditableVersionAsync(
-            schoolId, scheduleVersionUuid, request.ExpectedRevision, cancellationToken);
-        var entries = await dbContext.ScheduleEntries
-            .Include(item => item.TeachingAssignment).ThenInclude(assignment => assignment.Teacher)
-            .Include(item => item.TeachingAssignment).ThenInclude(assignment => assignment.Subject)
-            .Include(item => item.TeachingAssignment).ThenInclude(assignment => assignment.Section)
-            .Include(item => item.TeachingAssignment).ThenInclude(assignment => assignment.LearningGroup)
-            .Include(item => item.ScheduleTimeSlot)
-            .Include(item => item.Room)
-            .Where(item => item.SchoolId == schoolId && item.ScheduleVersionId == version.Id
-                && (item.Uuid == firstEntryUuid || item.Uuid == request.SecondEntryUuid))
-            .ToListAsync(cancellationToken);
-        var first = entries.SingleOrDefault(item => item.Uuid == firstEntryUuid)
-            ?? throw new AppException("One or both schedule entries were not found.", HttpStatusCode.NotFound);
-        var second = entries.SingleOrDefault(item => item.Uuid == request.SecondEntryUuid)
-            ?? throw new AppException("One or both schedule entries were not found.", HttpStatusCode.NotFound);
-        if (first.IsLocked || second.IsLocked)
-            throw new AppException("Locked schedule entries cannot be moved.");
-        var firstSlot = first.ScheduleTimeSlot
-            ?? throw new AppException("Schedule entry is missing its time slot.");
-        var secondSlot = second.ScheduleTimeSlot
-            ?? throw new AppException("Schedule entry is missing its time slot.");
-        var firstTargetBlock = await RequireValidBlockAsync(
-            version.AcademicTermId, secondSlot, first.TeachingAssignment, cancellationToken);
-        var secondTargetBlock = await RequireValidBlockAsync(
-            version.AcademicTermId, firstSlot, second.TeachingAssignment, cancellationToken);
-        var excluded = new[] { first.Id, second.Id };
-        await ValidatePlacementAsync(version, first, second.Room, firstTargetBlock, excluded, cancellationToken);
-        await ValidatePlacementAsync(version, second, first.Room, secondTargetBlock, excluded, cancellationToken);
-
-        var beforeState = SerializeStates([
-            new EntryPlacement(first.Uuid, firstSlot.Uuid, first.Room.Uuid),
-            new EntryPlacement(second.Uuid, secondSlot.Uuid, second.Room.Uuid)
-        ]);
-        var afterState = SerializeStates([
-            new EntryPlacement(first.Uuid, secondSlot.Uuid, first.Room.Uuid),
-            new EntryPlacement(second.Uuid, firstSlot.Uuid, second.Room.Uuid)
-        ]);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var term = await revisions.LockVersionTermAsync(schoolId, scheduleVersionUuid, cancellationToken);
+        var version = await RequireEditableVersionAsync(term, scheduleVersionUuid, request.ExpectedRevision, cancellationToken);
+        var entries = await LoadEditableEntriesAsync(version, cancellationToken);
+        var first = ToPlacement(RequireEntry(entries, firstEntryUuid));
+        var second = ToPlacement(RequireEntry(entries, request.SecondEntryUuid));
+        EntryPlacement[] after = [second with { EntryUuid = firstEntryUuid }, first with { EntryUuid = request.SecondEntryUuid }];
         var now = DateTime.UtcNow;
-        await SupersedeRedoOperationsAsync(version.Id, now, cancellationToken);
-        ApplyPlacement(first, secondSlot, second.Room, firstTargetBlock, now);
-        ApplyPlacement(second, firstSlot, first.Room, secondTargetBlock, now);
-        version.Revision++;
-        version.UpdatedAt = now;
-        var operation = new ScheduleEditOperation
-        {
-            SchoolId = schoolId,
-            ScheduleVersionId = version.Id,
-            ActorUserId = user.UserId,
-            OperationType = "swap",
-            BeforeState = beforeState,
-            AfterState = afterState,
-            CreatedAt = now,
-            UpdatedAt = now
-        };
-        dbContext.ScheduleEditOperations.Add(operation);
-        AddRevisionEvent(version, now);
-        await dbContext.SaveChangesAsync(cancellationToken);
+        await ApplyEditAsync(term, version, entries, after, now, cancellationToken);
+        var operation = await RecordOperationAsync(version, user.UserId, "swap", [first, second], after, now, cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return new ScheduleSwapResponse(first.Uuid, second.Uuid, version.Revision, operation.Uuid);
-    }
-
-    private static void ApplyPlacement(
-        ScheduleEntry entry, ScheduleTimeSlot slot,
-        ClassPilot.Api.Features.Rooms.Entities.Room room, TimeBlock block, DateTime now)
-    {
-        entry.RoomId = room.Id;
-        entry.ScheduleTimeSlotId = slot.Id;
-        entry.DayOfWeek = block.DayOfWeek;
-        entry.StartsAtMinute = block.StartsAtMinute;
-        entry.EndsAtMinute = block.EndsAtMinute;
-        entry.UpdatedAt = now;
+        return new(firstEntryUuid, request.SecondEntryUuid, version.Revision, operation.Uuid);
     }
 
     private static IReadOnlyList<EntryPlacement> DeserializeStates(string state)
@@ -543,11 +409,10 @@ public sealed class SchedulesService(
     {
         if (direction is not ("undo" or "redo"))
             throw new AppException("Direction must be undo or redo.");
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
-        await using var transaction = await dbContext.Database.BeginTransactionAsync(
-            System.Data.IsolationLevel.Serializable, cancellationToken);
-        var version = await RequireEditableVersionAsync(
-            schoolId, scheduleVersionUuid, request.ExpectedRevision, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var term = await revisions.LockVersionTermAsync(schoolId, scheduleVersionUuid, cancellationToken);
+        var version = await RequireEditableVersionAsync(term, scheduleVersionUuid, request.ExpectedRevision, cancellationToken);
         var operationQuery = dbContext.ScheduleEditOperations.Where(operation =>
             operation.SchoolId == schoolId && operation.ScheduleVersionId == version.Id
             && operation.SupersededAt == null);
@@ -561,52 +426,13 @@ public sealed class SchedulesService(
 
         var states = DeserializeStates(direction == "undo"
             ? operation.BeforeState : operation.AfterState);
-        var entries = await dbContext.ScheduleEntries
-            .Include(item => item.TeachingAssignment).ThenInclude(assignment => assignment.Teacher)
-            .Include(item => item.TeachingAssignment).ThenInclude(assignment => assignment.Subject)
-            .Include(item => item.TeachingAssignment).ThenInclude(assignment => assignment.Section)
-            .Include(item => item.TeachingAssignment).ThenInclude(assignment => assignment.LearningGroup)
-            .Include(item => item.ScheduleTimeSlot)
-            .Include(item => item.Room)
-            .Where(item => item.SchoolId == schoolId && item.ScheduleVersionId == version.Id
-                && states.Select(state => state.EntryUuid).Contains(item.Uuid))
-            .ToListAsync(cancellationToken);
-        if (entries.Count != states.Count)
-            throw new AppException("The schedule edit references an entry that no longer exists.");
-
-        var excludedIds = entries.Select(item => item.Id).ToArray();
-        var placements = new List<EntryPlacementResult>(states.Count);
-        foreach (var state in states)
-        {
-            var entry = entries.Single(item => item.Uuid == state.EntryUuid);
-            if (entry.IsLocked)
-                throw new AppException("Locked schedule entries cannot be moved.");
-            var slot = await dbContext.ScheduleTimeSlots.AsNoTracking()
-                .SingleOrDefaultAsync(item => item.SchoolId == schoolId
-                    && item.AcademicTermId == version.AcademicTermId && item.Uuid == state.TimeSlotUuid
-                    && item.SlotType == "instructional" && item.IsActive && item.ArchivedAt == null,
-                    cancellationToken)
-                ?? throw new AppException("The schedule edit references an invalid time slot.");
-            var room = await dbContext.Rooms.AsNoTracking()
-                .SingleOrDefaultAsync(item => item.SchoolId == schoolId && item.Uuid == state.RoomUuid
-                    && item.IsActive, cancellationToken)
-                ?? throw new AppException("The schedule edit references an invalid room.");
-            var block = await RequireValidBlockAsync(
-                version.AcademicTermId, slot, entry.TeachingAssignment, cancellationToken);
-            await ValidatePlacementAsync(version, entry, room, block, excludedIds, cancellationToken);
-            placements.Add(new EntryPlacementResult(entry, slot, room, block));
-        }
-
+        var entries = await LoadEditableEntriesAsync(version, cancellationToken);
         var now = DateTime.UtcNow;
-        foreach (var placement in placements)
-            ApplyPlacement(placement.Entry, placement.Slot, placement.Room, placement.Block, now);
+        await ApplyEditAsync(term, version, entries, states, now, cancellationToken);
         operation.IsApplied = direction == "redo";
         if (direction == "undo") operation.UndoneAt = now;
         else operation.RedoneAt = now;
         operation.UpdatedAt = now;
-        version.Revision++;
-        version.UpdatedAt = now;
-        AddRevisionEvent(version, now);
         await dbContext.SaveChangesAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
         return new ScheduleRestoreResponse(operation.Uuid, operation.OperationType,
@@ -617,8 +443,12 @@ public sealed class SchedulesService(
         AuthenticatedUser user, Guid schoolUuid, Guid scheduleVersionUuid,
         TransitionScheduleVersionRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var roles = request.Action == "submit_review"
+            ? TenantDbAccess.SchedulingEditors
+            : TenantDbAccess.ScheduleReviewers;
+        var (schoolId, _) = await tenant.RequireMembershipAsync(user, schoolUuid, roles, cancellationToken);
         await using var transaction = await dbContext.Database.BeginTransactionAsync(cancellationToken);
+        var term = await revisions.LockVersionTermAsync(schoolId, scheduleVersionUuid, cancellationToken);
         var version = await dbContext.ScheduleVersions
             .SingleOrDefaultAsync(item => item.SchoolId == schoolId && item.Uuid == scheduleVersionUuid,
                 cancellationToken)
@@ -631,17 +461,20 @@ public sealed class SchedulesService(
                 HttpStatusCode.Conflict);
         }
 
+        if (request.Action != "request_changes")
+            SchedulingRevisions.RequireCurrent(term, version.InputRevision);
         var (newStatus, reviewAction) = ResolveTransition(version.Status, request);
         var now = DateTime.UtcNow;
         if (request.Action == "publish")
         {
             var previousPublished = await dbContext.ScheduleVersions
-                .Where(item => item.AcademicTermId == version.AcademicTermId
+                .Where(item => item.SchoolId == schoolId && item.AcademicTermId == version.AcademicTermId
                     && item.Status == "published" && item.Id != version.Id)
                 .ToListAsync(cancellationToken);
             foreach (var previous in previousPublished)
             {
                 previous.Status = "archived";
+                previous.Revision++;
                 previous.UpdatedAt = now;
                 dbContext.ScheduleChangeEvents.Add(new ScheduleChangeEvent
                 {

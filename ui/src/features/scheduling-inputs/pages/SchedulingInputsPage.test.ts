@@ -284,8 +284,11 @@ describe('SchedulingInputsPage teaching assignments', () => {
     await addButton.trigger('click');
 
     const selects = wrapper.findAll('[data-test="drawer"] select');
-    await selects[1].setValue(subjectUuid);
-    await selects[3].setValue(targetUuid);
+    const subjectSelect = selects[1];
+    const targetSelect = selects[3];
+    if (!subjectSelect || !targetSelect) throw new Error('Assignment selectors were not rendered.');
+    await subjectSelect.setValue(subjectUuid);
+    await targetSelect.setValue(targetUuid);
 
     expect(wrapper.text()).toContain(
       'MATH7 is already assigned to Grade 7 - A in this academic term.',

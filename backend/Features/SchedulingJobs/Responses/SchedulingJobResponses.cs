@@ -21,7 +21,8 @@ public sealed record SchedulingJobResponse(
     DateTimeOffset? CancelRequestedAt,
     DateTimeOffset? StartedAt,
     DateTimeOffset? CompletedAt,
-    DateTimeOffset RequestedAt);
+    DateTimeOffset RequestedAt,
+    bool InputsStale);
 
 public sealed record CancelledSchedulingJobResponse(
     Guid JobUuid, string Status, DateTimeOffset CancelRequestedAt);

@@ -8,7 +8,8 @@ ClassPilot is a production-oriented foundation for a multi-tenant Philippine hig
 - Responsive and accessible dashboard shell with dark mode.
 - Email/password authentication, session restoration, transactional school onboarding, tenant switching, and manual single-use invitation codes.
 - Tenant-aware teacher search, pagination, create, update, archive, and department selection.
-- Pure TypeScript constraint solver in a Web Worker with deterministic seeds, MRV search, pruning, locked-entry support, progress events, termination, best-result tracking, and independent result validation.
+- Server-side CP-SAT generation, timetable editing, review, and publication for configured school deployments.
+- Pure TypeScript development fixture solver in a Web Worker with deterministic seeds, MRV search, pruning, locked-entry support, progress events, termination, best-result tracking, and independent result validation.
 - Half-open interval collision detection for teachers, sections, and rooms.
 - ASP.NET Core API with EF Core migrations and local PostgreSQL persistence.
 - BIGINT internal identifiers and immutable public UUIDs.

@@ -466,7 +466,7 @@ function printView(): void {
           :teacher-photo-url-for="teacherPhotoUrlFor"
           :can-edit="false"
           :compact="scheduleDensity === 'compact'"
-          :aria-label="`Weekly ${selectedKind} schedule for ${selectedOption.label}. Scroll to view additional times and days.`"
+          :grid-label="`Weekly ${selectedKind} schedule for ${selectedOption.label}. Scroll to view additional times and days.`"
         />
       </div>
 

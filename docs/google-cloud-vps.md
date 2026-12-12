@@ -4,12 +4,11 @@ This runbook deploys the Vue application, ASP.NET API, and PostgreSQL directly o
 Debian/Ubuntu Compute Engine VM. Nginx serves the built UI and reverse-proxies `/api/` to the API
 on loopback. Docker and Docker Compose are not used.
 
-The free-tier VM is resource constrained. Keep the advanced scheduling worker disabled until the
+The free-tier VM is resource constrained. Keep the scheduling worker disabled until the
 VM has been sized and monitored:
 
     Scheduling__Worker__Enabled=false
-    VITE_ADVANCED_SOLVER_AVAILABLE=false
-    VITE_BROWSER_SOLVER_AVAILABLE=false
+    VITE_SERVER_GENERATION_AVAILABLE=false
 
 ## 1. Create the VM and firewall rules
 

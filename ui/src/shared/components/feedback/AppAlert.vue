@@ -7,10 +7,10 @@ type AppAlertTone = 'success' | 'danger' | 'warning' | 'info';
 const props = withDefaults(
   defineProps<{
     tone?: AppAlertTone;
-    title?: string;
-    role?: 'alert' | 'status';
+    title?: string | null;
+    role?: 'alert' | 'status' | null;
   }>(),
-  { tone: 'info', title: undefined, role: undefined },
+  { tone: 'info', title: null, role: null },
 );
 
 const toneClasses: Record<AppAlertTone, { container: string; icon: string }> = {

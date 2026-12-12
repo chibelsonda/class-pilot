@@ -39,6 +39,7 @@ export function saveGeneratedSchedule(
     parsedSettings.seed,
     idempotencyKey,
     result.entries,
+    problem.input_revision,
   );
 }
 

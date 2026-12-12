@@ -31,7 +31,7 @@ public sealed class SchedulingJobWorker(
             return;
         }
 
-        logger.LogInformation("Scheduling generation worker started with worker id {WorkerId}.", workerId);
+        logger.LogInformation("Scheduling generation worker started.");
         while (!stoppingToken.IsCancellationRequested)
         {
             try
@@ -104,7 +104,8 @@ public sealed class SchedulingJobWorker(
         var schoolUuid = await db.Schools.Where(item => item.Id == job.SchoolId).Select(item => item.Uuid).SingleAsync(cancellationToken);
         var termUuid = await db.AcademicTerms.Where(item => item.SchoolId == job.SchoolId && item.Id == job.AcademicTermId).Select(item => item.Uuid).SingleAsync(cancellationToken);
         await transaction.CommitAsync(cancellationToken);
-        return new(job.Uuid, schoolUuid, termUuid, job.SolverKind, job.ProblemSnapshot, job.LeaseToken!.Value, job.AttemptCount);
+        return new(job.Uuid, schoolUuid, termUuid, job.SolverKind, job.ProblemSnapshot, job.LeaseToken!.Value,
+            job.AttemptCount, job.UseAdvancedSolver);
     }
 
     private async Task ProcessAsync(LeasedGenerationJob job, CancellationToken stoppingToken)
@@ -136,7 +137,7 @@ public sealed class SchedulingJobWorker(
         SolveResult result;
         try
         {
-            result = SchedulingSolver.Solve(problem, linkedCancellation.Token);
+            result = SchedulingSolver.Solve(problem, linkedCancellation.Token, optimize: job.UseAdvancedSolver);
         }
         catch (SchedulingContractException exception)
         {
@@ -205,15 +206,15 @@ public sealed class SchedulingJobWorker(
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var entity = await db.ScheduleGenerationJobs.SingleOrDefaultAsync(item => item.Uuid == job.JobUuid
-            && item.Status == "leased" && item.LeasedByWorkerId == workerId && item.LeaseToken == job.LeaseToken
-            && item.LeasedUntil >= DateTime.UtcNow, cancellationToken)
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var entity = await LockActiveLeaseAsync(db, job, cancellationToken)
             ?? throw new InvalidOperationException("Generation job lease is invalid or expired.");
         var now = DateTime.UtcNow;
         entity.HeartbeatAt = now;
         entity.LeasedUntil = now.AddSeconds(leaseSeconds);
         entity.UpdatedAt = now;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return entity.CancelRequestedAt.HasValue;
     }
 
@@ -232,9 +233,8 @@ public sealed class SchedulingJobWorker(
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var entity = await db.ScheduleGenerationJobs.SingleOrDefaultAsync(item => item.Uuid == job.JobUuid
-            && item.Status == "leased" && item.LeasedByWorkerId == workerId && item.LeaseToken == job.LeaseToken
-            && item.LeasedUntil >= DateTime.UtcNow, cancellationToken)
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var entity = await LockActiveLeaseAsync(db, job, cancellationToken)
             ?? throw new InvalidOperationException("Generation job lease is invalid or expired.");
         var now = DateTime.UtcNow;
         entity.Status = entity.CancelRequestedAt.HasValue ? "cancelled" : result.Status switch
@@ -258,15 +258,15 @@ public sealed class SchedulingJobWorker(
         entity.CompletedAt = entity.Status == "result_ready" ? null : now;
         entity.UpdatedAt = now;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
     private async Task FailAsync(LeasedGenerationJob job, string failureCode, bool retryable, CancellationToken cancellationToken)
     {
         await using var scope = scopeFactory.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        var entity = await db.ScheduleGenerationJobs.SingleOrDefaultAsync(item => item.Uuid == job.JobUuid
-            && item.Status == "leased" && item.LeasedByWorkerId == workerId && item.LeaseToken == job.LeaseToken
-            && item.LeasedUntil >= DateTime.UtcNow, cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
+        var entity = await LockActiveLeaseAsync(db, job, cancellationToken);
         if (entity is null) return;
         var now = DateTime.UtcNow;
         var shouldRetry = retryable && entity.AttemptCount < entity.MaxAttempts && !entity.CancelRequestedAt.HasValue;
@@ -279,8 +279,18 @@ public sealed class SchedulingJobWorker(
         entity.LeasedUntil = null;
         entity.UpdatedAt = now;
         await db.SaveChangesAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
     }
 
+    private async Task<ScheduleGenerationJob?> LockActiveLeaseAsync(
+        AppDbContext db, LeasedGenerationJob job, CancellationToken cancellationToken) =>
+        (await db.ScheduleGenerationJobs.FromSqlInterpolated($"""
+            SELECT * FROM app.schedule_generation_jobs
+            WHERE uuid = {job.JobUuid} AND status = 'leased' AND leased_by_worker_id = {workerId}
+                AND lease_token = {job.LeaseToken} AND leased_until >= now()
+            FOR UPDATE
+            """).ToListAsync(cancellationToken)).SingleOrDefault();
+
     private sealed record LeasedGenerationJob(Guid JobUuid, Guid SchoolUuid, Guid AcademicTermUuid,
-        string SolverKind, string ProblemSnapshot, Guid LeaseToken, short AttemptNumber);
+        string SolverKind, string ProblemSnapshot, Guid LeaseToken, short AttemptNumber, bool UseAdvancedSolver);
 }

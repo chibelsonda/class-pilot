@@ -16,7 +16,7 @@ public sealed class RoomsService(AppDbContext dbContext, TenantDbAccess tenant)
         AuthenticatedUser user, Guid schoolUuid, Guid? roomUuid,
         SaveRoomRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var room = roomUuid.HasValue
             ? await dbContext.Rooms.SingleOrDefaultAsync(item =>
                 item.SchoolId == schoolId && item.Uuid == roomUuid.Value, cancellationToken)
@@ -38,7 +38,7 @@ public sealed class RoomsService(AppDbContext dbContext, TenantDbAccess tenant)
 
     public async Task ArchiveAsync(AuthenticatedUser user, Guid schoolUuid, Guid roomUuid, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var room = await dbContext.Rooms.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == roomUuid, cancellationToken)
             ?? throw new AppException("Room was not found in this school.", System.Net.HttpStatusCode.NotFound);

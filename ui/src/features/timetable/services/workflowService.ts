@@ -70,17 +70,6 @@ export async function getScheduleEditHistory(
   return workflowApi.getScheduleEditHistory(schoolUuid, scheduleVersionUuid);
 }
 
-export function subscribeToScheduleChanges(
-  scheduleVersionUuid: string,
-  onChange: () => void,
-  onError?: (message: string) => void,
-): () => void {
-  void scheduleVersionUuid;
-  void onChange;
-  onError?.('Live timetable refresh is not available in the local backend yet.');
-  return () => undefined;
-}
-
 export async function transitionScheduleVersion(
   schoolUuid: string,
   scheduleVersionUuid: string,
@@ -107,13 +96,13 @@ export async function submitReviewDecision(
   rawValues: ReviewDecisionValues,
 ): Promise<ScheduleWorkflowResultApiRow> {
   const values = reviewDecisionSchema.parse(rawValues);
-  return workflowApi.transitionScheduleVersion(
+  return workflowApi.transitionScheduleVersion({
     schoolUuid,
     scheduleVersionUuid,
     expectedRevision,
-    values.action,
-    values.comment,
-  );
+    action: values.action,
+    comment: values.comment,
+  });
 }
 
 export async function listScheduleReviews(

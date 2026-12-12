@@ -35,7 +35,7 @@ public sealed class SchedulingPoliciesService(AppDbContext dbContext, TenantDbAc
         AuthenticatedUser user, Guid schoolUuid, Guid? policyUuid,
         SaveSchedulingPolicyRequest request, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var profile = policyUuid.HasValue
             ? await dbContext.SchedulingPolicyProfiles.SingleOrDefaultAsync(item =>
                 item.SchoolId == schoolId && item.Uuid == policyUuid.Value && item.ArchivedAt == null,
@@ -68,7 +68,7 @@ public sealed class SchedulingPoliciesService(AppDbContext dbContext, TenantDbAc
         AuthenticatedUser user, Guid schoolUuid, Guid academicTermUuid, Guid policyUuid,
         CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var termId = await RequireTermIdAsync(schoolId, academicTermUuid, cancellationToken);
         var profile = await dbContext.SchedulingPolicyProfiles.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == policyUuid && item.IsActive && item.ArchivedAt == null,
@@ -92,7 +92,7 @@ public sealed class SchedulingPoliciesService(AppDbContext dbContext, TenantDbAc
     public async Task ArchiveAsync(
         AuthenticatedUser user, Guid schoolUuid, Guid policyUuid, CancellationToken cancellationToken)
     {
-        var schoolId = await tenant.RequireSchoolIdAsync(user, schoolUuid, cancellationToken);
+        var schoolId = await tenant.RequireSchedulingEditorAsync(user, schoolUuid, cancellationToken);
         var profile = await dbContext.SchedulingPolicyProfiles.SingleOrDefaultAsync(item =>
             item.SchoolId == schoolId && item.Uuid == policyUuid && item.ArchivedAt == null,
             cancellationToken)

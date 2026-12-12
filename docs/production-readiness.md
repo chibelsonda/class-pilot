@@ -93,7 +93,7 @@ contracts and security tests pass on the isolated target.
 
 ## Advanced-worker staging drills
 
-Keep `VITE_BROWSER_SOLVER_AVAILABLE=false` and `VITE_ADVANCED_SOLVER_AVAILABLE=false` while running these exercises. Use a dedicated synthetic
+Keep `VITE_SERVER_GENERATION_AVAILABLE=false` on the production UI while running these exercises. Use a dedicated synthetic
 school, term, one worker-enabled API process with explicit CPU and memory limits. Confirm
 that structured logs contain job UUIDs and sanitized event codes only.
 

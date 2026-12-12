@@ -1,5 +1,6 @@
 using ClassPilot.Api.Common.Api;
 using ClassPilot.Api.Common.Exceptions;
+using Microsoft.EntityFrameworkCore;
 using Npgsql;
 
 namespace ClassPilot.Api.Middleware;
@@ -34,6 +35,9 @@ public sealed class ExceptionHandlingMiddleware(
 
     private static (int StatusCode, string Code, string Message, object? Errors) MapException(Exception exception)
     {
+        if (exception is DbUpdateException { InnerException: PostgresException databaseException })
+            return MapException(databaseException);
+
         if (exception is AppException appException)
         {
             return ((int)appException.StatusCode, "REQUEST_FAILED", appException.Message, appException.Errors);
@@ -47,6 +51,10 @@ public sealed class ExceptionHandlingMiddleware(
                 (StatusCodes.Status403Forbidden, "FORBIDDEN", "You are not authorized to access this resource."),
             PostgresException { SqlState: "23505" } =>
                 (StatusCodes.Status409Conflict, "CONFLICT", "The requested change conflicts with existing data."),
+            PostgresException { SqlState: "23P01" } =>
+                (StatusCodes.Status409Conflict, "RESOURCE_CONFLICT", "The schedule contains overlapping resource bookings."),
+            PostgresException { SqlState: "40001" or "40P01" } =>
+                (StatusCodes.Status409Conflict, "CONCURRENT_CHANGE", "The data changed during this operation. Refresh and try again."),
             PostgresException { SqlState: "22023" or "22001" } =>
                 (StatusCodes.Status400BadRequest, "INVALID_REQUEST", "The request is invalid."),
             _ =>

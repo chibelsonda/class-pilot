@@ -101,6 +101,9 @@ public static class ServiceCollectionExtensions
         services.AddScoped<SchedulingInputsService>();
         services.AddScoped<SchedulingPoliciesService>();
         services.AddScoped<SchedulingJobsService>();
+        services.AddScoped<SchedulingSnapshotBuilder>();
+        services.AddScoped<ScheduleDraftWriter>();
+        services.AddScoped<SchedulingRevisions>();
         services.AddScoped<SchedulesService>();
         services.AddScoped<SubscriptionsService>();
         services.AddScoped<PlatformService>();

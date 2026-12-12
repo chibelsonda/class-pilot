@@ -57,12 +57,11 @@ async function listResourceOptions(
     if (kind === 'section' && !schoolYearUuid) {
       throw new Error('Select an active school year before loading sections.');
     }
-    const activeSchoolYearUuid = schoolYearUuid;
     const result =
-      kind === 'section'
+      kind === 'section' && schoolYearUuid
         ? await listSections({
             schoolUuid,
-            schoolYearUuid: activeSchoolYearUuid,
+            schoolYearUuid,
             search: '',
             page,
             pageSize: PAGE_SIZE,
@@ -76,14 +75,14 @@ async function listResourceOptions(
           });
     total = result.total;
     for (const resource of result.items) {
-      if (kind === 'section' && resource.is_active) {
+      if ('grade_level' in resource && resource.is_active) {
         options.push({
           uuid: resource.uuid,
           label: resource.name,
           detail: `${resource.code} · Grade ${resource.grade_level}`,
         });
       }
-      if (kind === 'room' && resource.is_active) {
+      if ('room_type' in resource && resource.is_active) {
         options.push({
           uuid: resource.uuid,
           label: resource.name,

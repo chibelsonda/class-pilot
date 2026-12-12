@@ -51,10 +51,13 @@ describe('backend generation-job API', () => {
       expect.anything(),
       expect.objectContaining({ method: 'POST' }),
     );
-    const request = mocks.requestApi.mock.calls[0][2] as RequestInit;
-    expect(request.body).toEqual(expect.stringContaining('"seed":2026'));
-    expect(request.body).toEqual(expect.stringContaining('"time_limit_ms":300000'));
-    expect(request.body).toEqual(expect.stringContaining('"regeneration_scope":"full"'));
+    const request: unknown = mocks.requestApi.mock.calls[0]?.[2];
+    if (!request || typeof request !== 'object' || !('body' in request)) {
+      throw new Error('The generation request body was missing.');
+    }
+    expect(request.body).toMatch(
+      /"seed":2026.*"time_limit_ms":300000.*"regeneration_scope":"full"/,
+    );
   });
 
   it('uses UUID routes for cancellation, preview, and finalization', async () => {

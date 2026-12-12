@@ -56,6 +56,7 @@ export async function enqueueGenerationJob(
   schoolUuid: string,
   academicTermUuid: string,
   rawSettings: GenerationSettings,
+  options?: { advanced: boolean; idempotencyKey: string },
 ): Promise<BackendEnqueuedSchedulingJob> {
   const settings = generationSettingsSchema.parse(rawSettings);
   const response = await requestApi(
@@ -64,7 +65,8 @@ export async function enqueueGenerationJob(
     {
       method: 'POST',
       ...jsonRequest({
-        idempotency_key: crypto.randomUUID(),
+        idempotency_key: options?.idempotencyKey ?? crypto.randomUUID(),
+        ...(options && { use_advanced_solver: options.advanced }),
         seed: settings.seed,
         time_limit_ms: settings.time_limit_ms,
         baseline_schedule_version_uuid: settings.base_schedule_version_uuid,
