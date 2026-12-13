@@ -114,6 +114,11 @@ staging directory and publishes the new index after the build, migrations, and A
 succeed. Hashed assets from earlier releases remain available to open browser tabs. The deploy
 checks the public UI and API readiness URLs before reporting success.
 
+Configure the shared Caddy site for `CLASSPILOT_PUBLIC_ORIGIN` in the infrastructure stack.
+Mount `${EXAM_REVIEWER_ROOT}/deploy/landing/class-pilot` as the site's static root and forward
+`/api/*` and `/health/*` to `classpilot-api:8080` on `exam-reviewer_default`. Deploying ClassPilot
+publishes files into the existing mount. The shared Caddy configuration is managed separately.
+
 Password-reset email delivery uses the existing ExamReviewerPH Resend account on that VPS. The
 deployment reads `Email__ResendApiKey` from the detected `exam-reviewer-backend-1` or
 `exam-reviewer-api-1` container and writes it only to the root-owned ClassPilot environment file.

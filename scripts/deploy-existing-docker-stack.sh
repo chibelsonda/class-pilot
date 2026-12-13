@@ -53,7 +53,7 @@ while (($# > 0)); do
     esac
 done
 
-for command_name in ssh scp tar openssl grep sed tr cut curl; do
+for command_name in ssh scp tar openssl grep tr cut curl; do
     require_command "$command_name"
 done
 
@@ -64,15 +64,10 @@ PUBLIC_HOST="${PUBLIC_ORIGIN#http://}"
 PUBLIC_HOST="${PUBLIC_HOST#https://}"
 PUBLIC_HOST="${PUBLIC_HOST%%/*}"
 [[ -n "$PUBLIC_HOST" ]] || die "CLASSPILOT_PUBLIC_ORIGIN must include a hostname or IP"
-if [[ "$PUBLIC_ORIGIN" == https://* ]]; then
-    CADDY_SITE_ADDRESS="$PUBLIC_HOST"
-else
-    CADDY_SITE_ADDRESS="http://$PUBLIC_HOST"
-fi
 
 printf 'Checking the existing Docker stack on %s\n' "$REMOTE"
 ssh -o BatchMode=yes -o ConnectTimeout=10 "$REMOTE" \
-    "docker network inspect '$STACK_NETWORK' >/dev/null && docker ps --format '{{.Names}}\t{{.Status}}' | grep -E '^exam-reviewer-(caddy|postgres)-1'"
+    "docker network inspect '$STACK_NETWORK' >/dev/null && docker ps --format '{{.Names}}\t{{.Status}}' | grep -E '^exam-reviewer-postgres-1[[:space:]]'"
 
 if [[ -z "$EXAM_REVIEWER_API_CONTAINER" ]]; then
     EXAM_REVIEWER_API_CONTAINER="$(ssh -o BatchMode=yes "$REMOTE" \
@@ -188,7 +183,8 @@ test -s "$staged_ui/index.html"
 printf 'Applying EF Core migrations and starting the API\n'
 compose=(docker compose -f "$source_dir/deploy/docker/docker-compose.class-pilot.yml")
 "${compose[@]}" stop api
-"${compose[@]}" run --rm api migrate-database
+# Keep the remaining release commands available to the remote shell.
+"${compose[@]}" run --rm -T --interactive=false api migrate-database </dev/null
 "${compose[@]}" up -d
 
 printf 'Publishing the built ClassPilot UI\n'
@@ -202,38 +198,6 @@ install -m 0644 "$staged_ui/index.html" "$staged_index"
 mv -fT -- "$staged_index" "$ui_root/index.html"
 RELEASE
 
-printf 'Updating the existing Caddy container\n'
-ssh -o BatchMode=yes "$REMOTE" "if grep -qF '# BEGIN CLASSPILOT' '$EXAM_REVIEWER_ROOT/deploy/Caddyfile'; then sed -i '/# BEGIN CLASSPILOT/,/# END CLASSPILOT/d' '$EXAM_REVIEWER_ROOT/deploy/Caddyfile'; fi; cat >> '$EXAM_REVIEWER_ROOT/deploy/Caddyfile' <<'CADDY'
-
-# BEGIN CLASSPILOT
-$CADDY_SITE_ADDRESS {
-	encode zstd gzip
-	header {
-		X-Content-Type-Options \"nosniff\"
-		Referrer-Policy \"strict-origin-when-cross-origin\"
-		Permissions-Policy \"camera=(), microphone=(), geolocation=()\"
-		X-Frame-Options \"DENY\"
-		Cross-Origin-Opener-Policy \"same-origin\"
-		Cross-Origin-Resource-Policy \"same-origin\"
-		Content-Security-Policy \"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src 'self' data:; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'\"
-		-Server
-	}
-	handle /api/* {
-		reverse_proxy classpilot-api:8080
-	}
-	handle /health/* {
-		reverse_proxy classpilot-api:8080
-	}
-	handle {
-		root * /srv/landing/class-pilot
-		try_files {path} {path}/index.html /index.html
-		file_server
-	}
-}
-# END CLASSPILOT
-CADDY
-docker exec exam-reviewer-caddy-1 caddy validate --config /etc/caddy/Caddyfile; docker exec exam-reviewer-caddy-1 caddy reload --config /etc/caddy/Caddyfile"
-
 printf 'Running deployment smoke checks\n'
 ready=false
 for attempt in {1..30}; do
@@ -245,7 +209,7 @@ for attempt in {1..30}; do
     sleep 1
 done
 [[ "$ready" == true ]] || die "ClassPilot UI or API failed the public smoke checks at $PUBLIC_ORIGIN"
-ssh -o BatchMode=yes "$REMOTE" "docker ps --format '{{.Names}}\t{{.Status}}' | grep -E '^class-pilot-api|^exam-reviewer-(caddy|postgres)-1'"
+ssh -o BatchMode=yes "$REMOTE" "docker ps --format '{{.Names}}\t{{.Status}}' | grep -E '^(class-pilot-api|exam-reviewer-postgres-1)[[:space:]]'"
 
 printf '\nClassPilot deployment completed.\nUI: %s\nAPI: %s/api/v1\nSecrets: %s\n' "$PUBLIC_ORIGIN" "$PUBLIC_ORIGIN" "$ENV_FILE"
 printf 'Next: sign in through the UI and run the tenant/API smoke workflow against the isolated %s database.\n' "$PRODUCTION_DATABASE"
