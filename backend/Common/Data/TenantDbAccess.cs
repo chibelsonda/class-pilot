@@ -1,3 +1,4 @@
+using System.Data;
 using System.Net;
 using ClassPilot.Api.Common.Api;
 using ClassPilot.Api.Common.Exceptions;
@@ -57,11 +58,14 @@ public sealed class TenantDbAccess(AppDbContext dbContext)
         int pageSize,
         CancellationToken cancellationToken)
     {
+        await using var transaction = await dbContext.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead, cancellationToken);
         var total = await query.LongCountAsync(cancellationToken);
         var items = await query
             .Skip((page - 1) * pageSize)
             .Take(pageSize)
             .ToListAsync(cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return new PagedResponse<T>(items, total);
     }
 }
