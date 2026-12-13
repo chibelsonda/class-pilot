@@ -109,6 +109,11 @@ before deployment. It does not transfer local `.env` files or create a second Po
 service. Override `CLASSPILOT_REMOTE` and `CLASSPILOT_PUBLIC_ORIGIN` before running it against
 another server.
 
+Run `npm run verify` before invoking the script manually. The VPS bundles the verified UI in a
+staging directory and publishes the new index after the build, migrations, and API startup
+succeed. Hashed assets from earlier releases remain available to open browser tabs. The deploy
+checks the public UI and API readiness URLs before reporting success.
+
 Password-reset email delivery uses the existing ExamReviewerPH Resend account on that VPS. The
 deployment reads `Email__ResendApiKey` from the detected `exam-reviewer-backend-1` or
 `exam-reviewer-api-1` container and writes it only to the root-owned ClassPilot environment file.

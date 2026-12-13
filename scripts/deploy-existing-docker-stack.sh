@@ -53,7 +53,7 @@ while (($# > 0)); do
     esac
 done
 
-for command_name in ssh scp tar openssl grep sed tr cut; do
+for command_name in ssh scp tar openssl grep sed tr cut curl; do
     require_command "$command_name"
 done
 
@@ -162,11 +162,45 @@ ssh -o BatchMode=yes "$REMOTE" "docker exec exam-reviewer-postgres-1 psql -U '$P
 printf 'Building the ClassPilot API image on the VPS\n'
 ssh -o BatchMode=yes "$REMOTE" "docker build --pull -f '$REMOTE_ROOT/source/deploy/docker/class-pilot-api.Dockerfile' -t '$API_IMAGE' '$REMOTE_ROOT/source'"
 
+printf -v release_command 'bash -s -- %q %q %q' "$REMOTE_ROOT" "$UI_ROOT" "$PUBLIC_ORIGIN"
+ssh -o BatchMode=yes "$REMOTE" "$release_command" <<'RELEASE'
+set -Eeuo pipefail
+
+source_dir="$1/source"
+ui_root="$2"
+public_origin="$3"
+staged_ui="$(mktemp -d "$1/ui-build.XXXXXX")"
+staged_index=""
+cleanup() {
+    rm -rf -- "$staged_ui"
+    if [[ -n "$staged_index" ]]; then
+        rm -f -- "$staged_index"
+    fi
+}
+trap cleanup EXIT
+
 printf 'Building the static ClassPilot UI on the VPS\n'
-ssh -o BatchMode=yes "$REMOTE" "find '$UI_ROOT' -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + 2>/dev/null || true; install -d -m 0755 '$UI_ROOT'; docker buildx build --pull --build-arg VITE_BACKEND_API_URL='$PUBLIC_ORIGIN' -f '$REMOTE_ROOT/source/deploy/docker/class-pilot-ui.Dockerfile' --output type=local,dest='$UI_ROOT' '$REMOTE_ROOT/source'"
+docker buildx build --pull --build-arg "VITE_BACKEND_API_URL=$public_origin" \
+    -f "$source_dir/deploy/docker/class-pilot-ui.Dockerfile" \
+    --output "type=local,dest=$staged_ui" "$source_dir"
+test -s "$staged_ui/index.html"
 
 printf 'Applying EF Core migrations and starting the API\n'
-ssh -o BatchMode=yes "$REMOTE" "docker compose -f '$REMOTE_ROOT/source/deploy/docker/docker-compose.class-pilot.yml' run --rm api migrate-database; docker compose -f '$REMOTE_ROOT/source/deploy/docker/docker-compose.class-pilot.yml' up -d"
+compose=(docker compose -f "$source_dir/deploy/docker/docker-compose.class-pilot.yml")
+"${compose[@]}" stop api
+"${compose[@]}" run --rm api migrate-database
+"${compose[@]}" up -d
+
+printf 'Publishing the built ClassPilot UI\n'
+install -d -m 0755 "$ui_root"
+for path in "$staged_ui"/*; do
+    [[ "$path" == "$staged_ui/index.html" ]] && continue
+    cp -a -- "$path" "$ui_root/"
+done
+staged_index="$(mktemp "$ui_root/.index.XXXXXX")"
+install -m 0644 "$staged_ui/index.html" "$staged_index"
+mv -fT -- "$staged_index" "$ui_root/index.html"
+RELEASE
 
 printf 'Updating the existing Caddy container\n'
 ssh -o BatchMode=yes "$REMOTE" "if grep -qF '# BEGIN CLASSPILOT' '$EXAM_REVIEWER_ROOT/deploy/Caddyfile'; then sed -i '/# BEGIN CLASSPILOT/,/# END CLASSPILOT/d' '$EXAM_REVIEWER_ROOT/deploy/Caddyfile'; fi; cat >> '$EXAM_REVIEWER_ROOT/deploy/Caddyfile' <<'CADDY'
@@ -201,7 +235,17 @@ CADDY
 docker exec exam-reviewer-caddy-1 caddy validate --config /etc/caddy/Caddyfile; docker exec exam-reviewer-caddy-1 caddy reload --config /etc/caddy/Caddyfile"
 
 printf 'Running deployment smoke checks\n'
-ssh -o BatchMode=yes "$REMOTE" "for attempt in \$(seq 1 30); do curl --fail --silent http://127.0.0.1/health/ready >/dev/null && break; sleep 1; done; curl --fail --silent --show-error http://127.0.0.1/ >/dev/null; docker ps --format '{{.Names}}\t{{.Status}}' | grep -E '^class-pilot-api|^exam-reviewer-(caddy|postgres)-1'"
+ready=false
+for attempt in {1..30}; do
+    if curl --fail --silent --location --max-time 5 "${PUBLIC_ORIGIN%/}/health/ready" >/dev/null &&
+        curl --fail --silent --location --max-time 5 "${PUBLIC_ORIGIN%/}/" | grep -Fq 'id="app"'; then
+        ready=true
+        break
+    fi
+    sleep 1
+done
+[[ "$ready" == true ]] || die "ClassPilot UI or API failed the public smoke checks at $PUBLIC_ORIGIN"
+ssh -o BatchMode=yes "$REMOTE" "docker ps --format '{{.Names}}\t{{.Status}}' | grep -E '^class-pilot-api|^exam-reviewer-(caddy|postgres)-1'"
 
 printf '\nClassPilot deployment completed.\nUI: %s\nAPI: %s/api/v1\nSecrets: %s\n' "$PUBLIC_ORIGIN" "$PUBLIC_ORIGIN" "$ENV_FILE"
 printf 'Next: sign in through the UI and run the tenant/API smoke workflow against the isolated %s database.\n' "$PRODUCTION_DATABASE"
